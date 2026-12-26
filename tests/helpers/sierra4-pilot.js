@@ -1,0 +1,17 @@
+import {SIERRA4_COURSE as course,SIERRA4_ROUTE as route,sierra4GuideAt} from '../../src/courses/sierra4.js';
+const D=180/Math.PI,clamp=(v,m)=>Math.max(-m,Math.min(m,v)),angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+/** Follows the valley it can see: eyes 2.2 s ahead, late hands, and eases off the burner before the big bends. */
+export function createSierra4Pilot(profile,{late=18,burner=false,climb=true}={}){
+  const turns=[],pulls=[],assist=Boolean(profile.assist);let at=0,tilt=0,pitch=0;
+  return s=>{
+    let best=Infinity;for(let j=Math.max(0,at-5),end=Math.min(route.length,at+40);j<end;j++){const d=(route[j].x-s.position.x)**2+(route[j].z-s.position.z)**2;if(d<best){best=d;at=j;}}
+    const aim=route[Math.min(route.length-1,at+Math.round(s.speed*2.2/50))],dx=aim.x-s.position.x,dz=s.position.z-aim.z,side=2*s.speed**2*Math.sin(angle(Math.atan2(dx,dz)-s.heading))/Math.hypot(dx,dz)/9.8;
+    turns.push(clamp(assist?side/Math.min(6*Math.max(1,s.speed/340),8.94):Math.atan(side)/profile.maxBankRadians,1));
+    const turn=turns[Math.max(0,turns.length-1-late)];tilt+=(clamp(turn*12+Math.sign(turn)*3*Math.min(1,Math.abs(turn)*30),15)-tilt)/7.2;
+    let slow=route[at].s>course.routeLength-4500;for(let j=at;j<Math.min(route.length-1,at+Math.round(s.speed*6/50));j+=4){const a=route[j],b=route[Math.min(route.length-1,j+20)];if(Math.abs(Math.atan2(a.hx*b.hz-a.hz*b.hx,a.hx*b.hx+a.hz*b.hz))>1/3)slow=true;}
+    const gate=course.gates[s.activeGateIndex].center,reach=Math.hypot(gate.x-s.position.x,gate.z-s.position.z),land=sierra4GuideAt(s.position.x+s.velocity.x*2,s.position.z+s.velocity.z*2)??s.position.y;
+    pulls.push(reach<s.speed*3.5?Math.atan2(gate.y-s.position.y,reach):Math.atan2(land-s.position.y,s.speed*2));const pull=climb?pulls[Math.max(0,pulls.length-1-late)]:0;pitch+=((assist&&Math.abs(pull)<5/D?0:pull)-pitch)/7.2;
+    const goal=Math.min(1,Math.abs(pitch)/profile.maxPitchRadians);let lo=0,hi=1;for(let i=0;i<20;i++){const mid=(lo+hi)/2;if(profile.pitchCurve*mid+(1-profile.pitchCurve)*mid**3<goal)lo=mid;else hi=mid;}
+    return {steerDegrees:tilt,pitchShare:Math.sign(pitch)*lo,throttle:burner&&slow&&s.speed>330?.2:1,afterburner:burner&&!slow};
+  };
+}

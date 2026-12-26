@@ -41,3 +41,13 @@ export function assistedBank(bank,state,gate,profile){
   const pilotG=Math.tan(bank)*assistTurnG(profile.maxG,state.speed,profile.assist)/assistTurnG(profile.maxG);
   return clamp(Math.atan(pilotG+assistPullG(pilotG,state,gate,profile)),-profile.maxBankRadians,profile.maxBankRadians);
 }
+/**
+ * Height help for land courses: with a near-neutral tilt the nose follows the valley floor, a few degrees at most.
+ * It cannot climb a mountain, and it lets go as the pilot pulls or pushes.
+ */
+export function assistedPitch(pitch,state,surface,profile){
+  const a=profile.assist,{position:p,velocity:v}=state,ahead=Math.hypot(v.x,v.z)*a.heightSeconds;if(!(ahead>1))return pitch;
+  const height=surface.guideAt(p.x+v.x*a.heightSeconds,p.z+v.z*a.heightSeconds);if(height===null)return pitch;
+  const rad=Math.PI/180,wanted=clamp(Math.atan2(height-p.y,ahead),-a.heightDiveDegrees*rad,a.heightLimitDegrees*rad);
+  return clamp(pitch+wanted*fade(Math.abs(pitch)/profile.maxPitchRadians,.1,.35),-profile.maxPitchRadians,profile.maxPitchRadians);
+}

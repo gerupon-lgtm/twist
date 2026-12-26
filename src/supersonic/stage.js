@@ -84,7 +84,7 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
     draw(advanced);
   }
   /** Vertical speed against the land one second ahead, so a rising slope warns like a descent. */
-  const approachSpeed=()=>{const {position:p,velocity:v}=state,h=course.surface.heightAt;return v.y-(h(p.x+v.x,p.z+v.z)-h(p.x,p.z));};
+  const approachSpeed=()=>{const {position:p,velocity:v}=state,h=course.surface.heightAt,T=course.surface.streamed?2:1;return v.y-(h(p.x+v.x*T,p.z+v.z*T)-h(p.x,p.z))/T;};
   function getStatus(){
     const visual=renderer.snapshot()??{},gate=course.gates[Math.min(state.activeGateIndex,course.gates.length-1)];
     const target=gate.center,relative={x:target.x-state.position.x,y:target.y-state.position.y,z:target.z-state.position.z};

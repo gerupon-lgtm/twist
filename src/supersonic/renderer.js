@@ -54,7 +54,7 @@ export function createSupersonicRenderer(canvas,{course,visibility='assisted',di
   let renderer;
   try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});}catch{throw new Error('3D画面を開けませんでした。WebGL 2が使えるブラウザで開き直してください。');}
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.autoClear=false;renderer.info.autoReset=false;renderer.setClearColor(SKY,1);
-  const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,isSierra10Course(course)?9000:42000,isSierra10Course(course)?18000:64000);
+  const scene=new THREE.Scene();scene.background=new THREE.Color(SKY);scene.fog=course.surface?.streamed?new THREE.Fog(SKY,3500,7900):new THREE.Fog(SKY,isSierra10Course(course)?9000:42000,isSierra10Course(course)?18000:64000);
   const camera=new THREE.PerspectiveCamera(64,1,2,64000);scene.add(camera);
   const root=new THREE.Group();root.name='cpu-rebased-world';scene.add(root);
   const world=(isSierra10Course(course)?createSierra10World:createSupersonicWorld)({course,maxAnisotropy:renderer.capabilities.getMaxAnisotropy(),visibility});root.add(world.group);

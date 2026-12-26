@@ -1,6 +1,6 @@
 import { createSupersonicProfile, supersonicFingerprint } from './profile.js';
 import { SUPERSONIC_COURSE, validateSupersonicCourse } from './course.js';
-import { assistedBank } from './assist.js';
+import { assistedBank, assistedPitch } from './assist.js';
 import { gateCrossing, seaClearance, sweepSea, normalizeQuaternion, slerpQuaternion, rotateVector } from './gate-crossing.js';
 
 const EPS = 1e-10;
@@ -82,9 +82,15 @@ function cloneState(previous) {
     effectiveSettings: { ...previous.effectiveSettings }, supportAcceleration: { ...previous.supportAcceleration }, afterburner: { ...previous.afterburner },
     metrics: { ...previous.metrics }, crossingState: { ...previous.crossingState }, gateResults: previous.gateResults.map(row => ({ ...row })) };
 }
+/** A course with steep land keeps small tilts gentle and saves the steep angles for a firm pull. */
+function pitchDemand(radians, profile) {
+  if (!profile.pitchCurve) return clamp(radians, -profile.maxPitchRadians, profile.maxPitchRadians);
+  const u = clamp(radians / (15 * profile.pitchGain * Math.PI / 180), -1, 1);
+  return profile.maxPitchRadians * (profile.pitchCurve * u + (1 - profile.pitchCurve) * u ** 3);
+}
 function cleanInput(input, profile) {
   return { bank: clamp(Number.isFinite(input?.bankDemand) ? input.bankDemand : 0, -1, 1) * profile.maxBankRadians,
-    pitch: clamp(Number.isFinite(input?.pitchDemandRadians) ? input.pitchDemandRadians : 0, -profile.maxPitchRadians, profile.maxPitchRadians),
+    pitch: pitchDemand(Number.isFinite(input?.pitchDemandRadians) ? input.pitchDemandRadians : 0, profile),
     throttle: clamp(Number.isFinite(input?.throttle) ? input.throttle : .5, 0, 1), manual: input?.afterburnerRequested === true,
     auto: input?.autoAfterburner?.enabled === true,
     autoAngle: clamp(Number.isFinite(input?.autoAfterburner?.angleDegrees) ? input.autoAfterburner.angleDegrees : 35, 25, 60),
@@ -182,7 +188,8 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
     if (active && !ab.unlimited) h = Math.min(h, ab.fuel / profile.fuel.drainPerSecond);
     // Recomputed each substep from the pilot's own request, never fed back into it.
     const stepInput = profile.assist
-      ? { ...input, bank: assistedBank(input.bank, state, course.gates[state.activeGateIndex], profile) } : input;
+      ? { ...input, bank: assistedBank(input.bank, state, course.gates[state.activeGateIndex], profile),
+        ...(profile.assist.heightSeconds && course.surface?.guideAt ? { pitch: assistedPitch(input.pitch, state, course.surface, profile) } : {}) } : input;
     let candidate = motion(state, h, stepInput, active, profile, state.speed >= profile.maxSpeed - 1e-8);
     let capHit = false;
     if (state.speed < profile.maxSpeed - 1e-8 && length(candidate.velocity) > profile.maxSpeed) {

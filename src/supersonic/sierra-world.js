@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {isSierra10Course} from '../courses/sierra10.js';
 import {createValleyTerrain} from './valley-terrain.js';
+import {createStreamTerrain} from './stream-terrain.js';
 
 const EMPTY = Object.freeze([]);
 const LAND = Object.freeze({tileMetres:2048, tilesPerAxis:13, repeatMetres:320,
@@ -54,8 +55,10 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
   const tiles = instance(landGeometry, landMaterial, count*count, 'sierra-ground-tiles', ground);
 
   // Land with relief replaces the flat sheet inside the course; the sheet remains far outside, slightly lower.
-  const relief=course.surface?.kind==='heightfield'?createValleyTerrain({surface:course.surface,texture,period}):null;
+  const relief=course.surface?.kind==='heightfield'?(course.surface.streamed?createStreamTerrain:createValleyTerrain)({surface:course.surface,texture,period}):null;
   if (relief) ground.add(relief.group);
+  // Streamed land already reaches past the fog in every direction.
+  if (course.surface?.streamed) tiles.visible=false;
   const landHeight=point=>relief?course.surface.heightAt(point.x,point.z):0;
 
   function setGroundPatternStrength(value) {
@@ -107,7 +110,11 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
       angle:Math.atan2(-rz,rx),waypoint});
   }
   course.gates.forEach((gate,i) => addPole(`sierra-point-${String.fromCharCode(65+i)}`,gate.center,gate.right,i+1,true));
-  for (let leg=1;leg<path.length;leg++) {
+  course.routeMarks?.forEach((mark,i) => {
+    const side=i%2?1:-1, x=mark.x+mark.right.x*mark.offset*side, z=mark.z+mark.right.z*mark.offset*side;
+    poles.push({id:`sierra-pass-${i}`,position:{x,y:landHeight({x,z}),z},height:30+hash(i+37)*20,angle:Math.atan2(-mark.right.z*side,mark.right.x*side),waypoint:false});
+  });
+  if (!course.routeMarks) for (let leg=1;leg<path.length;leg++) {
     const a=path[leg-1], b=path[leg], dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
     for (let distance=400,index=0;distance<length-200;distance+=400,index++) {
       const t=distance/length, sign=index%2?1:-1;
@@ -163,7 +170,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
         tilePhases.setXY(index,modulo(worldX-origin.x,period)/period,modulo(worldZ-origin.z,period)/period);
       }
       tilePhases.needsUpdate=true; tiles.instanceMatrix.needsUpdate=true; groundRebases++;
-      relief?.group.position.set(-origin.x,-origin.y,-origin.z);
+      if (relief&&!relief.sync) relief.group.position.set(-origin.x,-origin.y,-origin.z);
       for (const {data,mesh} of gates) mesh.position.set(data.center.x-origin.x,data.center.y-origin.y,data.center.z-origin.z);
       for (const {data,mesh} of boundaries) mesh.position.set(data.x-origin.x,ceiling/2-origin.y,data.z-origin.z);
       poles.forEach((pole,index) => {
@@ -174,6 +181,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
       mountains.forEach((mountain,index) => put(mountainMesh,index,mountain.position,mountain.scale));
       poleMesh.instanceMatrix.needsUpdate=true; flagMesh.instanceMatrix.needsUpdate=true; mountainMesh.instanceMatrix.needsUpdate=true;
     }
+    relief?.sync?.(origin,state.position);
     const activeIndex=state.activeGateIndex??0;
     if (activeIndex!==lastGate) {
       gates.forEach(({data,mesh},i) => {mesh.material=i<activeIndex?passedMaterial:data.kind==='exit'?exitMaterial:i===activeIndex?activeMaterial:futureMaterial;});

@@ -44,7 +44,7 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   }
   fields.append(saveText);(settingsHost??document.getElementById('flight-adjustments')??app).append(fields);
   const courseNote=document.createElement('fieldset');courseNote.id='sierra10-settings';courseNote.hidden=true;courseNote.className='supersonic-settings';
-  courseNote.innerHTML='<legend>シエラ1/10・シエラの谷の設定</legend><p>初速150m/s・通常推力の水平終速250m/s・AB上限300m/s・最大9G。燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
+  courseNote.innerHTML='<legend>シエラ1/10・シエラの谷・シエラ1/4の設定</legend><p>1/10と谷：初速150m/s・通常推力の水平終速250m/s・AB上限300m/s。1/4：初速300m/s・通常推力で約マッハ1・AB上限マッハ1.5。どれも最大9G・燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。1/4だけは、谷の中の高さも軽く助けます（山越えは自分で引き起こします）。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
   const controlField=SUPERSONIC_SETTING_FIELDS.find(field=>field.key==='controlMode'),controlLabel=document.createElement('label'),controlCaption=document.createElement('span'),sierraControl=document.createElement('select');
   controlLabel.htmlFor=sierraControl.id='sierra10-controlMode';controlCaption.textContent=labels.controlMode;
   for(const option of controlField.options)sierraControl.add(new Option(optionLabels[option.value],option.value));
