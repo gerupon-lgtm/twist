@@ -21,7 +21,7 @@ async function start(page){
     localStorage.setItem('twist.briefing.v1',JSON.stringify({version:1,mode:'off',seen:[]}));
     localStorage.setItem('twist.flight-settings.v1',JSON.stringify({hudLanguage:'en',speedUnit:'m/s',autoAfterburner:false}));
     localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,bgm:false,vibration:false}));
-    localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify({maxG:9,fuelMode:'unlimited',pitchGain:.35,radarRange:10000}));
+    localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify({maxG:9,fuelMode:'unlimited',pitchGain:.35,radarRange:10000,controlMode:'expert'}));
     Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.sonicLimitCopied=value;}},configurable:true});
   });

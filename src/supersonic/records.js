@@ -29,10 +29,11 @@ export function supersonicSummary(source, record = {}) {
     minimumGroundAltitude: finite(metrics.minimumSeaAltitude), minimumGroundClearance: finite(metrics.minimumSeaClearance),
     minimumSeaAltitude: finite(metrics.minimumSeaAltitude), minimumSeaClearance: finite(metrics.minimumSeaClearance),
     gateResults: (state.gateResults ?? metrics.gateResults ?? []).map(row => ({ id: row.id, index: row.index, kind: row.kind,
-      afterburnerSeconds:finite(row.afterburnerSeconds),afterburnerFuel:finite(row.afterburnerFuel), passedAtSeconds: finite(row.passedAtSeconds), segmentSeconds: finite(row.segmentSeconds), missCount: row.missCount,
+      afterburnerSeconds:finite(row.afterburnerSeconds),afterburnerFuel:finite(row.afterburnerFuel), passedAtSeconds: finite(row.passedAtSeconds), segmentSeconds: finite(row.segmentSeconds), missCount: row.missCount, ...(row.missed ? { missed: true } : {}),
       minimumCenterDistance: finite(row.minimumCenterDistance), lastCrossingRadialDistance: finite(row.lastCrossingRadialDistance) })),
     afterburner: { seconds: finite(ab.seconds), uses: finite(ab.uses), consumed: finite(ab.consumed), earned: finite(ab.earned),
       maxSpeed: finite(ab.maxSpeed), unlimited: ab.unlimited === true, fuel: finite(ab.fuel) },
+    missedGates: state.missedGates ?? 0, penaltySeconds: state.penaltySeconds ?? 0,
     complete: (state.complete ?? source.complete ?? metrics.complete) === true, grounded: (state.grounded ?? source.grounded ?? metrics.grounded) === true,
   };
 }

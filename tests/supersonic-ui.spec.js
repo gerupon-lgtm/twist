@@ -61,7 +61,7 @@ test('sonic settings save independently and physical changes wait for the next a
   await page.locator('#pause-button').click();await step(page,'pause');await page.locator('#start-flow-pause-settings').click();await step(page,'settings');
   const normalBefore=await page.evaluate(()=>localStorage.getItem('twist.flight-settings.v1'));
   await input(page,'supersonic-maxG',12);await input(page,'supersonic-pitchGain',.4);await input(page,'supersonic-radarRange',14000);await page.locator('#supersonic-fuelMode').selectOption('gauge');
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('twist.supersonic-settings.v1')))).toEqual({maxG:12,fuelMode:'gauge',pitchGain:.4,radarRange:14000});
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('twist.supersonic-settings.v1')))).toEqual({maxG:12,fuelMode:'gauge',pitchGain:.4,radarRange:14000,controlMode:'assist'});
   expect(await page.evaluate(()=>localStorage.getItem('twist.flight-settings.v1'))).toBe(normalBefore);
   await expect(page.locator('#supersonic-effective-settings')).toContainText('現在の飛行：9G');
   await page.locator('#start-flow-settings-close').click();await step(page,'pause');await page.locator('#start-flow-resume').click();await page.clock.runFor(200);

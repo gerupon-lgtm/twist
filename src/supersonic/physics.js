@@ -1,5 +1,6 @@
 import { createSupersonicProfile, supersonicFingerprint } from './profile.js';
 import { SUPERSONIC_COURSE, validateSupersonicCourse } from './course.js';
+import { assistedBank } from './assist.js';
 import { gateCrossing, seaClearance, sweepSea, normalizeQuaternion, slerpQuaternion, rotateVector } from './gate-crossing.js';
 
 const EPS = 1e-10;
@@ -176,12 +177,15 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
     let h = Math.min(remaining, profile.integrationStep, 1 / 120);
     if (autoDemand && !ab.autoRequest) h = Math.min(h, profile.autoAfterburner.holdSeconds - ab.autoHoldSeconds);
     if (active && !ab.unlimited) h = Math.min(h, ab.fuel / profile.fuel.drainPerSecond);
-    let candidate = motion(state, h, input, active, profile, state.speed >= profile.maxSpeed - 1e-8);
+    // Recomputed each substep from the pilot's own request, never fed back into it.
+    const stepInput = profile.assist
+      ? { ...input, bank: assistedBank(input.bank, state, course.gates[state.activeGateIndex], profile) } : input;
+    let candidate = motion(state, h, stepInput, active, profile, state.speed >= profile.maxSpeed - 1e-8);
     let capHit = false;
     if (state.speed < profile.maxSpeed - 1e-8 && length(candidate.velocity) > profile.maxSpeed) {
       let low = 0, high = h;
-      for (let i = 0; i < 36; i++) { const mid = (low + high) / 2; if (length(motion(state, mid, input, active, profile, false).velocity) >= profile.maxSpeed) high = mid; else low = mid; }
-      h = high; candidate = motion(state, h, input, active, profile); capHit = true;
+      for (let i = 0; i < 36; i++) { const mid = (low + high) / 2; if (length(motion(state, mid, stepInput, active, profile, false).velocity) >= profile.maxSpeed) high = mid; else low = mid; }
+      h = high; candidate = motion(state, h, stepInput, active, profile); capHit = true;
     }
     const level=surfaceLevel(course,candidate.position,profile);
     const sea = sweepSea(state.position, candidate.position, level, { fromOrientation: state.orientation, toOrientation: candidate.orientation, hull: profile.hull });
@@ -272,7 +276,20 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
         state.activeGateIndex++; state.collected = Math.min(state.activeGateIndex, state.total);
         if (gate.kind === 'exit') { state.complete = true; state.terminal = { type: 'exit', atSeconds: endTime, position: { ...to }, orientation: { ...orientation } }; stopAB(); }
         else if (state.collected === state.total) emit('exit-opened', endTime, to);
-      } else { row.missCount++; emit('gate-miss', endTime, to, { gateId: gate.id, gateIndex: state.activeGateIndex, radialDistance: hit.radialDistance, direction: hit.direction }); }
+      } else {
+        row.missCount++; emit('gate-miss', endTime, to, { gateId: gate.id, gateIndex: state.activeGateIndex, radialDistance: hit.radialDistance, direction: hit.direction });
+        if (profile.assist && hit.direction === 'forward') {
+          // Assisted flight never turns back: charge the miss and move on.
+          // passedAtSeconds is the plane crossing time; missed tells it apart from a pass.
+          row.missed = true; row.passedAtSeconds = endTime;
+          row.segmentSeconds = endTime - (state.activeGateIndex ? state.gateResults[state.activeGateIndex - 1].passedAtSeconds : 0);
+          state.missedGates = (state.missedGates ?? 0) + 1;
+          state.penaltySeconds = state.missedGates * profile.assist.missPenaltySeconds;
+          state.activeGateIndex++; state.collected = Math.min(state.activeGateIndex, state.total);
+          if (gate.kind === 'exit') { state.complete = true; state.terminal = { type: 'exit', missed: true, atSeconds: endTime, position: { ...to }, orientation: { ...orientation } }; stopAB(); }
+          else if (state.collected === state.total) emit('exit-opened', endTime, to);
+        }
+      }
     }
     if (exhausted && !state.complete && !state.grounded) {
       // A simultaneous reward does not turn a held request into a new ignition.

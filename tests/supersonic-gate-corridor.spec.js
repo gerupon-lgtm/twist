@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';import {writeFile} from 'node:fs/promises';import {waitForCountdownThree} from './helpers/countdown.js';import {APP_VERSION} from '../src/version.js';
 for(const camera of ['overlay','chase','cockpit'])test(`actual offset gate capture keeps displayed director steady in ${camera}`,async({page})=>{
  test.setTimeout(90000);await page.clock.install();await page.addInitScript(camera=>{
- localStorage.setItem('twist.start-flow.v1',JSON.stringify({tutorialSeen:true,inputMethod:'practice',camera}));localStorage.setItem('twist.briefing.v1',JSON.stringify({version:1,mode:'off',seen:[]}));localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,bgm:false,vibration:false}));Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,configurable:true});
+ localStorage.setItem('twist.start-flow.v1',JSON.stringify({tutorialSeen:true,inputMethod:'practice',camera}));localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify({controlMode:'expert'}));localStorage.setItem('twist.briefing.v1',JSON.stringify({version:1,mode:'off',seen:[]}));localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,bgm:false,vibration:false}));Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,configurable:true});
  },camera);
  await page.goto('/?course=supersonic&camera='+camera);await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));await page.locator('#start-flow-start').click();await page.locator('#start-flow-course-start').click();await page.locator('#start-flow-hold').click();await waitForCountdownThree(page);await page.clock.runFor(3100);
  await expect(page.locator('#app')).toHaveAttribute('data-phase','running');

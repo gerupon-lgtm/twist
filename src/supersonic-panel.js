@@ -5,7 +5,8 @@ import {createSonicEventConsumer} from './feedback/supersonic-model.js';
 import {viewportInsets} from './viewport-insets.js';
 export {formatSupersonicAltitude} from './supersonic-presentation.js';
 
-const labels={maxG:'最大G',fuelMode:'ABの燃料',pitchGain:'高速空域の機首の効き',radarRange:'高速空域のレーダー範囲'};
+const labels={maxG:'最大G',fuelMode:'ABの燃料',pitchGain:'高速空域の機首の効き',radarRange:'高速空域のレーダー範囲',controlMode:'操作'};
+const optionLabels={unlimited:'無制限',gauge:'ゲージ制',assist:'アシスト（おすすめ）',expert:'上級（従来の操作）'};
 const units={maxG:'G',pitchGain:'倍',radarRange:'m'};
 const changeText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 const visible=el=>el&&!el.hasAttribute('hidden')&&el.getClientRects().length>0;
@@ -17,15 +18,16 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   const events=createSonicEventConsumer(),editors=new Map();
   const fields=document.createElement('fieldset');fields.id='supersonic-settings';fields.className='supersonic-settings';fields.hidden=true;
   const legend=document.createElement('legend');legend.textContent='高速空域（試作）の設定';
-  const help=document.createElement('p');help.textContent='最大G・燃料・機首の効きは、次の新しい飛行から適用します。レーダー範囲だけ今の表示に反映します。';
+  const help=document.createElement('p');help.textContent='操作・最大G・燃料・機首の効きは、次の新しい飛行から適用します。レーダー範囲だけ今の表示に反映します。';
   const effectiveText=document.createElement('p');effectiveText.id='supersonic-effective-settings';
   const saveText=document.createElement('p');saveText.id='supersonic-save-status';saveText.setAttribute('role','status');
   fields.append(legend,help,effectiveText);
+  const assistNote=document.createElement('p');assistNote.textContent='アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。自己ベストは操作ごとに別です。';fields.append(assistNote);
   for(const field of SUPERSONIC_SETTING_FIELDS){
     const label=document.createElement('label');label.htmlFor=`supersonic-${field.key}`;
     const caption=document.createElement('span');caption.textContent=labels[field.key];
     const input=document.createElement(field.type==='select'?'select':'input');input.id=label.htmlFor;
-    if(field.type==='select')for(const option of field.options)input.add(new Option(option.value==='unlimited'?'無制限':'ゲージ制',option.value));
+    if(field.type==='select')for(const option of field.options)input.add(new Option(optionLabels[option.value]??option.label,option.value));
     else Object.assign(input,{type:'range',min:field.min,max:field.max,step:field.step});
     input.value=String(settings[field.key]);
     const output=document.createElement('output');output.htmlFor=input.id;
@@ -49,7 +51,7 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   const status=document.createElement('small');status.id='supersonic-transition-notice';status.setAttribute('role','status');
   card.append(mach,g,status);hud.append(card);app.append(hud);
   function refreshEffective(){
-    const describe=value=>`${value.maxG}G・${value.fuelMode==='unlimited'?'燃料無制限':'燃料ゲージ'}・機首${value.pitchGain}倍`;
+    const describe=value=>`${value.maxG}G・${value.fuelMode==='unlimited'?'燃料無制限':'燃料ゲージ'}・機首${value.pitchGain}倍・${value.controlMode==='assist'?'アシスト':'上級'}`;
     changeText(effectiveText,effective?`現在の飛行：${describe(effective)}。次の新しい飛行：${describe(settings)}。`:`次の新しい飛行：${describe(settings)}。`);
   }
   refreshEffective();

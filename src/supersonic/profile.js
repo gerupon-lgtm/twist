@@ -1,4 +1,5 @@
 import { normalizeSupersonicSettings } from './settings.js';
+import { SUPERSONIC_ASSIST } from './assist.js';
 import { SUPERSONIC_AIRCRAFT_HULL, SUPERSONIC_AIRCRAFT_HULL_ID, SUPERSONIC_AIRCRAFT_HULL_SCALE } from './aircraft-hull.js';
 
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
@@ -27,7 +28,9 @@ export function createSupersonicProfile(value,course) {
   const {settings,...overrides}=course?.flightProfile??{};
   const effectiveSettings = normalizeSupersonicSettings(settings??value);
   const { maxG, fuelMode, pitchGain } = effectiveSettings;
-  const physics = { ...SUPERSONIC_PROFILE_DEFAULTS, ...overrides, maxG, fuelMode, pitchGain };
+  const physics = { ...SUPERSONIC_PROFILE_DEFAULTS, ...overrides, maxG, fuelMode, pitchGain,
+    // Absent in expert mode, so its fingerprint and personal bests stay unchanged.
+    ...(effectiveSettings.controlMode === 'assist' ? { assist: SUPERSONIC_ASSIST } : {}) };
   return freeze({ ...physics, effectiveSettings, maxBankRadians: Math.atan(Math.sqrt(maxG * maxG - 1)),
     maxPitchRadians: physics.referencePitchDegrees * pitchGain * Math.PI / 180,
     fingerprint: supersonicFingerprint(physics) });

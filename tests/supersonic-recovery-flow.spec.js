@@ -14,7 +14,7 @@ test('normal sonic flow recovers the deliberately missed first gate by its displ
     localStorage.setItem('twist.start-flow.v1',JSON.stringify({tutorialSeen:true,inputMethod:'practice',camera:'cockpit'}));
     localStorage.setItem('twist.briefing.v1',JSON.stringify({version:1,mode:'off',seen:[]}));
     localStorage.setItem('twist.flight-settings.v1',JSON.stringify({deadzone:3,maxTilt:25,steerTiltDeadzone:3,maxSteerTilt:15,steerCurve:1,autoAfterburner:false}));
-    localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify({maxG:9,fuelMode:'unlimited',pitchGain:.35,radarRange:10000}));
+    localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify({maxG:9,fuelMode:'unlimited',pitchGain:.35,radarRange:10000,controlMode:'expert'}));
     localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,bgm:false,vibration:false}));
     Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});
   });

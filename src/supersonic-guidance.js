@@ -1,3 +1,4 @@
+import {assistTurnG} from './supersonic/assist.js';
 const DEG=180/Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const wrap=v=>((v+180)%360+360)%360-180;
@@ -15,7 +16,8 @@ export function computeSupersonicGuidance(state,{turnState=null}={}){
  const maxG=Number.isFinite(settings.maxG)?settings.maxG:9;
  const available=Number.isFinite(state.supersonic.availableNormalAcceleration)?Math.max(0,state.supersonic.availableNormalAcceleration):maxG*g;
  const support=g*Math.abs(Math.cos(climb/DEG));
- const lateral=Math.sqrt(Math.max(0,available*available-support*support));
+ // Assisted input cannot ask for the full structural G, so plan with what it can.
+ const lateral=Math.min(Math.sqrt(Math.max(0,available*available-support*support)),settings.controlMode==='assist'?assistTurnG(maxG)*g:Infinity);
  const radius=lateral>1e-8?horizontalSpeed*horizontalSpeed/lateral:Number.MAX_VALUE;
  const relative={x:gate.center.x-state.position.x,y:gate.center.y-state.position.y,z:gate.center.z-state.position.z};
  const distance=Math.hypot(relative.x,relative.y,relative.z);

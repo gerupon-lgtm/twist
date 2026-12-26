@@ -2,6 +2,7 @@ import {createSupersonicProfile} from './profile.js';
 import {SUPERSONIC_COURSE} from './course.js';
 import {createSupersonicState,advanceSupersonic} from './physics.js';
 import {createSupersonicRenderer} from './renderer.js';
+import {assistTurnG} from './assist.js';
 import {abLaneStatus} from '../ab-straight.js';
 
 const EMPTY=Object.freeze([]),copy=v=>({x:v.x,y:v.y,z:v.z}),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -15,7 +16,7 @@ function nextAttempt(explicit){
 /** Advisory only. Authority comes from this model's available support, never normal 40° bank. */
 export function supersonicBoundaryStatus(state,profile,course){
   const half=course.arena.halfExtent,position=state.position,velocity=state.velocity;
-  const lateral=Math.sqrt(Math.max(0,state.availableNormalAcceleration**2-profile.gravity**2));
+  const lateral=Math.min(Math.sqrt(Math.max(0,state.availableNormalAcceleration**2-profile.gravity**2)),profile.assist?assistTurnG(profile.maxG)*profile.gravity:Infinity);
   const turnRadius=lateral>1e-8?state.speed**2/lateral:null;
   const warningDistance=clamp((turnRadius??half)+state.speed*2,1000,half*.75);
   const clearance=half-Math.max(Math.abs(position.x),Math.abs(position.z));

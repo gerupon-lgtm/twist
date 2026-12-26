@@ -1,5 +1,8 @@
 export const SUPERSONIC_SETTINGS_KEY = 'twist.supersonic-settings.v1';
-export const DEFAULT_SUPERSONIC_SETTINGS = Object.freeze({ maxG: 9, fuelMode: 'unlimited', pitchGain: .35, radarRange: 10000 });
+export const DEFAULT_SUPERSONIC_SETTINGS = Object.freeze({ maxG: 9, fuelMode: 'unlimited', pitchGain: .35, radarRange: 10000, controlMode: 'expert' });
+/** What a player gets until choosing. The kernel default above stays the pre-0.1.64 behaviour. */
+export const PLAYER_CONTROL_MODE = 'assist';
+const validControl = value => value === 'assist' || value === 'expert';
 export const SUPERSONIC_SETTING_LIMITS = Object.freeze({
   maxG: Object.freeze({ min: 3, max: 12, step: .5 }),
   pitchGain: Object.freeze({ min: .1, max: 1, step: .05 }),
@@ -10,6 +13,9 @@ export const SUPERSONIC_SETTING_FIELDS = Object.freeze([
   Object.freeze({ key: 'fuelMode', type: 'select', defaultValue: 'unlimited', options: Object.freeze([
     Object.freeze({ value: 'unlimited', label: 'UNLIMITED' }), Object.freeze({ value: 'gauge', label: 'GAUGE' }),
   ]) }),
+  Object.freeze({ key: 'controlMode', type: 'select', defaultValue: PLAYER_CONTROL_MODE, options: Object.freeze([
+    Object.freeze({ value: 'assist', label: 'ASSIST' }), Object.freeze({ value: 'expert', label: 'EXPERT' }),
+  ]) }),
 ]);
 
 export function normalizeSupersonicSettings(value) {
@@ -18,11 +24,14 @@ export function normalizeSupersonicSettings(value) {
     if (Number.isFinite(value?.[key])) result[key] = Math.max(limit.min, Math.min(limit.max, value[key]));
   }
   if (value?.fuelMode === 'gauge' || value?.fuelMode === 'unlimited') result.fuelMode = value.fuelMode;
+  if (validControl(value?.controlMode)) result.controlMode = value.controlMode;
   return result;
 }
 export function loadSupersonicSettings(storage) {
-  try { return normalizeSupersonicSettings(JSON.parse(storage.getItem(SUPERSONIC_SETTINGS_KEY))); }
-  catch { return normalizeSupersonicSettings(); }
+  let value = null;
+  try { value = JSON.parse(storage.getItem(SUPERSONIC_SETTINGS_KEY)); } catch { /* Player defaults. */ }
+  // Settings saved before 0.1.64 have no control choice; they start assisted too.
+  return normalizeSupersonicSettings({ ...value, controlMode: validControl(value?.controlMode) ? value.controlMode : PLAYER_CONTROL_MODE });
 }
 export function saveSupersonicSettings(storage, value) {
   const settings = normalizeSupersonicSettings(value);

@@ -124,6 +124,14 @@ function courseTimeSnapshot(){
   if(sonicMode()){const key=sonicBestKey();return {courseId:selectedCourse.id,courseKey:key,mode:'flight',seconds:null,bestSeconds:sonicBests.best(key),newBest:false,saved:null};}
   return {courseId:selectedCourse.id,courseKey:courseBestKey(selectedCourse,playMode),mode:playMode,seconds:null,bestSeconds:courseBests.best(selectedCourse,playMode),newBest:false,saved:null};
 }
+function missNotice(state,language){
+  const seconds=state.supersonic.penaltySeconds/state.supersonic.missedGates;
+  return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${state.collected+1}`}`;
+}
+function sonicClearText(sonic){
+  const missed=sonic?.missedGates??0;if(!missed)return '5枚の門と出口を通過しました。高速空域クリア。';
+  return `高速空域クリア。MISS ${missed}回で、タイムに${sonic.penaltySeconds}秒を加えました。`;
+}
 function sonicReport(){
   const state=stage?.getStatus();if(!sonicMode()||!state?.supersonic)return null;
   return {...supersonicSummary(state.supersonic,sonicActivity.snapshot()),configuredSettings:sierra10Mode()?currentSonicProfile().effectiveSettings:sonicPanel?.getSettings(),renderOrigin:state.supersonic.renderDiagnostics?.origin,renderDiagnostics:state.supersonic.renderDiagnostics,
@@ -1111,20 +1119,23 @@ function frame(now) {
     }
 
     if (state.collected > previousCollected) {
-      previousCollected = state.collected; feedback.event('collect');
-      const language=normalizeHudLanguage(flightPanel.getSettings().hudLanguage);
-      if(state.collected===state.total&&visibility==='assisted'){exitNoticeUntil=now+3500;feedback.exitOpened();showToast(language==='ja'?(state.pointName?`出口 ${state.pointName}が開きました。黄色と白の門へ向かいましょう。`:'出口が開きました。黄色と白の門へ向かいましょう。'):hudText(language,'exitOpen')+(state.pointName?` · ${state.pointName}`:''));}
+      previousCollected = state.collected;
+      const language=normalizeHudLanguage(flightPanel.getSettings().hudLanguage),missed=state.supersonic?.gateResults?.[state.collected-1]?.missed===true;
+      if(!missed)feedback.event('collect');
+      else if(state.collected===state.total){exitNoticeUntil=now+3500;feedback.exitOpened();}
+      if(missed)showToast(missNotice(state,language));
+      else if(state.collected===state.total&&visibility==='assisted'){exitNoticeUntil=now+3500;feedback.exitOpened();showToast(language==='ja'?(state.pointName?`出口 ${state.pointName}が開きました。黄色と白の門へ向かいましょう。`:'出口が開きました。黄色と白の門へ向かいましょう。'):hudText(language,'exitOpen')+(state.pointName?` · ${state.pointName}`:''));}
       else showToast(hudCollectedNotice(state,language));
     }
     if (state.complete && phase === 'running') {
       const segments=sonicMode()?recordedSegments():routeTiming.snapshot();
-      if(segments.every(segment=>Number.isFinite(segment.seconds)))courseTime=sonicMode()?sonicBests.complete(sonicBestKey(),sonicActivity.snapshot().activeSeconds):courseBests.complete(selectedCourse,playMode,segments.reduce((sum,segment)=>sum+segment.seconds,0));
+      if(segments.every(segment=>Number.isFinite(segment.seconds)))courseTime=sonicMode()?sonicBests.complete(sonicBestKey(),sonicActivity.snapshot().activeSeconds+(state.supersonic.penaltySeconds??0)):courseBests.complete(selectedCourse,playMode,segments.reduce((sum,segment)=>sum+segment.seconds,0));
       halt();
       setPhase('complete');
       feedback.event('clear');
-      dialog({ title: '出口に到着しました', description: sierra10Mode()?'A〜Fの門とGの出口を通過しました。シエラ1/10クリア。':sonicMode()?'5枚の門と出口を通過しました。高速空域クリア。':playMode === 'flight' ? `${state.total}つの光を集めて飛行クリア。傾きとスロットルは操作しやすかったですか？` : `${state.total}つの光を集めて、探索クリア。傾きと回転は操作しやすかったですか？`, note: '楽な持ち方に戻してから、もう一度試せます。', action: 'もう一度遊ぶ' });
+      dialog({ title: '出口に到着しました', description: sierra10Mode()?'A〜Fの門とGの出口を通過しました。シエラ1/10クリア。':sonicMode()?sonicClearText(state.supersonic):playMode === 'flight' ? `${state.total}つの光を集めて飛行クリア。傾きとスロットルは操作しやすかったですか？` : `${state.total}つの光を集めて、探索クリア。傾きと回転は操作しやすかったですか？`, note: '楽な持ち方に戻してから、もう一度試せます。', action: 'もう一度遊ぶ' });
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'clear', flightSession.lastLegSnapshot()));
-      flowCoordinator?.result({newBest:courseTime?.newBest===true});
+      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(state.supersonic?.missedGates?{description:sonicClearText(state.supersonic)}:{})});
     }
     if (state.grounded && phase === 'running') {
       let description = '地面まで0mで接触しました。';
@@ -1168,7 +1179,7 @@ function courseCard(id){
   const bestSeconds=isSupersonicCourse(course)?sonicBests.best(supersonicBestKey(createSupersonicProfile(sonicPanel.getSettings(),course),course)):courseBests.best(course,playMode);
   return {id,name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
     createPreviewSVG:({width,height})=>createCoursePreviewSVG(course,{width,height,featured:true}),
-    ...(id===SIERRA10_COURSE_ID?{detail:'門A〜F→出口G · 推定地理1/10 · 約19.9km · 亜音速',timeHint:'150〜300m/s・高度60〜139m・最大9G'}:id==='supersonic'?{detail:'門5枚＋出口 · 40km四方 · ABでM2'}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
+    ...(id===SIERRA10_COURSE_ID?{detail:'門A〜F→出口G · 推定地理1/10 · 約19.9km · 亜音速',timeHint:'150〜300m/s・高度60〜139m・最大9G'}:id==='supersonic'?{detail:`門5枚＋出口 · ABでM2 · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
 }
 function cancelFlowPending(fresh){
   permissionAttempt++;flowPermissionAwaiting=false;pendingCalibration=false;clearTimeout(waitingTimer);pwa.cancelEntry();halt();reference=null;
