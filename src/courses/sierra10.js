@@ -2,7 +2,9 @@ import {projectSierraCoordinates,SIERRA_SOURCE_POINTS} from './sierra50.js';
 import {FLAT_COURSE_SURFACE} from '../course-surface.js';
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 const point=(x,y,z)=>({x,y,z});
-export const SIERRA10_COURSE_ID='sierra10';
+export const SIERRA10_COURSE_ID='sierra10',SIERRA_VALLEY_COURSE_ID='sierra-valley';
+/** Same gates, aircraft and rules; only the land differs. */
+export const isSierra10Course=course=>course?.id===SIERRA10_COURSE_ID||course?.id===SIERRA_VALLEY_COURSE_ID;
 export const SIERRA10_PROJECTION=projectSierraCoordinates(SIERRA_SOURCE_POINTS,{horizontalDivisor:10,verticalExaggeration:1,gateHeightOffset:60,roundDecimals:0});
 export const SIERRA10_FLIGHT_PROFILE=freeze({id:'sierra10-subsonic-v1',startSpeed:150,maxSpeed:300,maxAltitude:2000,
  // Full dry thrust balances drag at 250m/s; AB momentum coasts rather than disappearing.

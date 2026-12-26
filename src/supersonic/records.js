@@ -7,7 +7,7 @@ export function supersonicBestKey(profile, course, value = profile.effectiveSett
   const { maxG, fuelMode, pitchGain } = normalizeSupersonicSettings(value);
   return `supersonic:${supersonicFingerprint({ profile: profile.fingerprint, modelVersion: profile.modelVersion,
     hullId: profile.hullId, hullScale: profile.hullScale, hull: profile.hull, maxG, fuelMode, pitchGain,
-    start: course.start, startHeading: course.startHeading ?? 0,
+    ...(course.surface?.id?{surface:course.surface.id}:{}), start: course.start, startHeading: course.startHeading ?? 0,
     gates: course.gates.map(({ center, normal, right, up, radius, kind }) => ({ center, normal, right, up, radius, kind })) })}`;
 }
 /** Physical event seconds and actually observed active seconds remain separate. */

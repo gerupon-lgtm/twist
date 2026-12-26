@@ -1,6 +1,7 @@
 import './supersonic-panel.css';
 import {SUPERSONIC_SETTING_FIELDS,loadSupersonicSettings,saveSupersonicSettings} from './supersonic/settings.js';
 import {loadGhostEnabled,saveGhostEnabled} from './supersonic/ghost.js';
+import {isSierra10Course} from './courses/sierra10.js';
 import {createRangeEditor} from './range-editor.js';
 import {createSonicEventConsumer} from './feedback/supersonic-model.js';
 import {viewportInsets} from './viewport-insets.js';
@@ -43,7 +44,7 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   }
   fields.append(saveText);(settingsHost??document.getElementById('flight-adjustments')??app).append(fields);
   const courseNote=document.createElement('fieldset');courseNote.id='sierra10-settings';courseNote.hidden=true;courseNote.className='supersonic-settings';
-  courseNote.innerHTML='<legend>シエラ1/10・亜音速の設定</legend><p>初速150m/s・通常推力の水平終速250m/s・AB上限300m/s・最大9G。燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
+  courseNote.innerHTML='<legend>シエラ1/10・シエラの谷の設定</legend><p>初速150m/s・通常推力の水平終速250m/s・AB上限300m/s・最大9G。燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
   const controlField=SUPERSONIC_SETTING_FIELDS.find(field=>field.key==='controlMode'),controlLabel=document.createElement('label'),controlCaption=document.createElement('span'),sierraControl=document.createElement('select');
   controlLabel.htmlFor=sierraControl.id='sierra10-controlMode';controlCaption.textContent=labels.controlMode;
   for(const option of controlField.options)sierraControl.add(new Option(optionLabels[option.value],option.value));
@@ -101,7 +102,7 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
     lastState={mach:sonic.mach,gLoad:sonic.gLoad,maxG,phase,camera};
   }
   return {
-    setCourse(course){courseOwned=course?.id==='sierra10';hud.setAttribute('aria-label',courseOwned?'SUBSONIC FLIGHT':'SUPERSONIC FLIGHT');fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;},
+    setCourse(course){courseOwned=isSierra10Course(course);hud.setAttribute('aria-label',courseOwned?'SUBSONIC FLIGHT':'SUPERSONIC FLIGHT');fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;},
     setActive(value){active=value===true;ghostFields.hidden=!active;fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;if(!active){hud.hidden=true;noticeUntil=0;notice='';}},
     getSettings:()=>({...settings}),getGhostEnabled:()=>ghostEnabled,observeEvents,updateState,getObstacleRects,
     snapshot:()=>({active,settings:{...settings},effectiveSettings:effective?{...effective}:null,readings:lastState?{...lastState}:null,events:events.snapshot(),notice:noticeUntil?notice:null}),

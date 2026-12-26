@@ -1,16 +1,17 @@
 import {COURSES,LEGACY_COURSE,COURSE_CRITERIA,getCourse as normalCourse,normalizeCourseId as normalizeNormalCourseId} from './course.js';
 import {SUPERSONIC_COURSE} from './supersonic/course.js';
 import {SIERRA_COURSE,SIERRA_COURSE_ID} from './courses/sierra50.js';
-import {SIERRA10_COURSE,SIERRA10_COURSE_ID} from './courses/sierra10.js';
+import {SIERRA10_COURSE,SIERRA10_COURSE_ID,SIERRA_VALLEY_COURSE_ID} from './courses/sierra10.js';
+import {SIERRA_VALLEY_COURSE} from './courses/sierra-valley.js';
 import {DAILY_COURSE_ID,getDailyCourse} from './courses/daily.js';
 import {SONIC_WAVE_COURSE,SONIC_WAVE_COURSE_ID} from './courses/sonic-wave.js';
 
 export {COURSE_CRITERIA};
 export const NORMAL_COURSE_IDS=Object.freeze(Object.keys(COURSES));
 export const ORDINARY_COURSE_IDS=Object.freeze([...NORMAL_COURSE_IDS,SIERRA_COURSE_ID]);
-export const PLAYABLE_COURSE_IDS=Object.freeze([DAILY_COURSE_ID,...NORMAL_COURSE_IDS,'supersonic',SONIC_WAVE_COURSE_ID,SIERRA_COURSE_ID,SIERRA10_COURSE_ID]);
-export function normalizeCourseId(id){return id==='supersonic'||id===DAILY_COURSE_ID||id===SONIC_WAVE_COURSE_ID||id===SIERRA_COURSE_ID||id===SIERRA10_COURSE_ID?id:normalizeNormalCourseId(id);}
+export const PLAYABLE_COURSE_IDS=Object.freeze([DAILY_COURSE_ID,...NORMAL_COURSE_IDS,'supersonic',SONIC_WAVE_COURSE_ID,SIERRA_COURSE_ID,SIERRA10_COURSE_ID,SIERRA_VALLEY_COURSE_ID]);
+export function normalizeCourseId(id){return id==='supersonic'||id===DAILY_COURSE_ID||id===SONIC_WAVE_COURSE_ID||id===SIERRA_COURSE_ID||id===SIERRA10_COURSE_ID||id===SIERRA_VALLEY_COURSE_ID?id:normalizeNormalCourseId(id);}
 /** The daily course is the one shared by the current Japanese date. */
-export function getCourse(id){return id===DAILY_COURSE_ID?getDailyCourse():id===SIERRA10_COURSE_ID?SIERRA10_COURSE:id===SONIC_WAVE_COURSE_ID?SONIC_WAVE_COURSE:id==='supersonic'?SUPERSONIC_COURSE:id===SIERRA_COURSE_ID?SIERRA_COURSE:normalCourse(id);}
-export function isSupersonicCourse(course){return course?.id==='supersonic'||course?.id===DAILY_COURSE_ID||course?.id===SONIC_WAVE_COURSE_ID||course?.id===SIERRA10_COURSE_ID;}
+export function getCourse(id){return id===DAILY_COURSE_ID?getDailyCourse():id===SIERRA_VALLEY_COURSE_ID?SIERRA_VALLEY_COURSE:id===SIERRA10_COURSE_ID?SIERRA10_COURSE:id===SONIC_WAVE_COURSE_ID?SONIC_WAVE_COURSE:id==='supersonic'?SUPERSONIC_COURSE:id===SIERRA_COURSE_ID?SIERRA_COURSE:normalCourse(id);}
+export function isSupersonicCourse(course){return course?.id==='supersonic'||course?.id===DAILY_COURSE_ID||course?.id===SONIC_WAVE_COURSE_ID||course?.id===SIERRA10_COURSE_ID||course?.id===SIERRA_VALLEY_COURSE_ID;}
 export const COMPARISON_COURSE=LEGACY_COURSE;

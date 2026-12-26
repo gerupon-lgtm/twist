@@ -27,11 +27,14 @@ export function supersonicDrag(speed, profile) {
   return d.quadraticAtMach1 * m * m + wave;
 }
 export function supersonicCourseFingerprint(course) {
-  return supersonicFingerprint({ start: course.start, heading: course.startHeading ?? 0, arena: course.arena,
+  return supersonicFingerprint({ start: course.start, heading: course.startHeading ?? 0, arena: course.arena, ...(course.surface?.id?{surface:course.surface.id}:{}),
     gates: course.gates.map(({ center, normal, right, up, radius, kind }) => ({ center, normal, right, up, radius, kind })) });
 }
-function surfaceLevel(course,position,profile){
-  return course.surface?.kind==='flat'?course.surface.heightAt(position.x,position.z):profile.seaLevel;
+function surfaceLevel(course,position,profile,from=null){
+  const surface=course.surface;if(!surface?.heightAt)return profile.seaLevel;
+  const height=surface.heightAt(position.x,position.z);
+  // A substep is at most a few metres long. Taking its higher end never lets a slope be entered unseen.
+  return from&&surface.kind==='heightfield'?Math.max(height,surface.heightAt(from.x,from.z)):height;
 }
 function assertProfile(profile) {
   if (!profile || !['speedOfSound', 'startSpeed', 'maxSpeed', 'gravity', 'maxG', 'integrationStep', 'pitchResponseSeconds', 'bankResponseSeconds'].every(key => Number.isFinite(profile[key]) && profile[key] > 0)
@@ -187,7 +190,7 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
       for (let i = 0; i < 36; i++) { const mid = (low + high) / 2; if (length(motion(state, mid, stepInput, active, profile, false).velocity) >= profile.maxSpeed) high = mid; else low = mid; }
       h = high; candidate = motion(state, h, stepInput, active, profile); capHit = true;
     }
-    const level=surfaceLevel(course,candidate.position,profile);
+    const level=surfaceLevel(course,candidate.position,profile,state.position);
     const sea = sweepSea(state.position, candidate.position, level, { fromOrientation: state.orientation, toOrientation: candidate.orientation, hull: profile.hull });
     const gate = course.gates[state.activeGateIndex], hit = gateCrossing(state.position, candidate.position, gate);
     const seaFirst = sea.contact && (!hit || sea.contact.fraction <= hit.fraction + 1e-10);

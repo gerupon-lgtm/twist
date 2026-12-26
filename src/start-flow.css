@@ -281,3 +281,19 @@
 .app[data-start-flow=on] .flow-title-copy h1 span{display:block;color:var(--flow-action);letter-spacing:.015em;font-size:.73em;margin-top:.12em}
 .app .brand .brand-name{display:flex;flex-direction:column;font-size:13px;line-height:1;letter-spacing:.01em;font-weight:800}
 .app .brand .brand-name small{font-size:9px;letter-spacing:.075em}
+/* Nine courses in a short landscape window: three columns, so no card reaches the camera buttons. */
+@media(max-height:500px) and (min-width:600px){
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]){grid-template-columns:minmax(0,.6fr) minmax(0,1fr);gap:12px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:8px 10px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) .flow-selected-course h3{font-size:16px}
+ .app[data-start-flow=on] .flow-course-cards[data-course-count="9"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(52px,auto));gap:6px}
+ .app[data-start-flow=on] .flow-course-cards[data-course-count="9"] .flow-course-card{padding:5px 6px}
+ .app[data-start-flow=on] .flow-course-cards[data-course-count="9"] .flow-course-description strong{font-size:clamp(11px,1.65vw,15px)}
+}
+/* The fifth row of cards takes the map's height on small phones, so the map moves beside the text. */
+@media(max-height:700px) and (max-width:599px){
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px 10px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) #start-flow-course-preview{grid-column:2;grid-row:1/-1}
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) #start-flow-selected-course-detail{grid-column:1;grid-row:2;align-self:end}
+ .app[data-start-flow=on] .flow-course-stage:has([data-course-count="9"]) #start-flow-selected-course-best{grid-column:1;grid-row:3}
+}

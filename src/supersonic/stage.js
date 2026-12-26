@@ -83,6 +83,8 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
       terminalRemainder,remainingSeconds:terminalRemainder,windowCount:windows,reason};
     draw(advanced);
   }
+  /** Vertical speed against the land one second ahead, so a rising slope warns like a descent. */
+  const approachSpeed=()=>{const {position:p,velocity:v}=state,h=course.surface.heightAt;return v.y-(h(p.x+v.x,p.z+v.z)-h(p.x,p.z));};
   function getStatus(){
     const visual=renderer.snapshot()??{},gate=course.gates[Math.min(state.activeGateIndex,course.gates.length-1)];
     const target=gate.center,relative={x:target.x-state.position.x,y:target.y-state.position.y,z:target.z-state.position.z};
@@ -98,6 +100,7 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
       navigationTargets:state.complete?[]:course.gates.slice(state.activeGateIndex).map((g,i)=>({id:g.id,kind:g.kind,number:g.number,label:g.kind==='exit'?'出口':`門 ${g.number}`,...(g.pointName?{pointName:g.pointName}:{}),next:i===0,position:copy(g.center)})),
       ...(course.pointNames?{pointNames:[...course.pointNames]}:{}),targetGate,targetGeometry:{type:'plane-disc',...targetGate},targetLabel:gate.kind==='exit'?'出口':`門 ${gate.number}`,...(gate.pointName?{pointName:gate.pointName}:{}),targetPosition:copy(target),targetRadius:gate.radius,targetLocal,
       distance:Math.hypot(relative.x,relative.y,relative.z),bearing:Math.atan2(targetLocal.x,-targetLocal.z),elevation:Math.atan2(targetLocal.y,Math.hypot(targetLocal.x,targetLocal.z)),
+      ...(course.surface?.kind==='heightfield'?{groundApproachSpeed:approachSpeed()}:{}),
       altitude:state.position.y,groundClearance:state.groundClearance,minimumSeaAltitude:metrics.minimumSeaAltitude,minimumSeaClearance:metrics.minimumSeaClearance,
       speed:state.speed,throttle:state.throttle,recoveryAssist:state.recoveryAssist,angleOfAttack:state.angleOfAttack,verticalSpeed:state.verticalSpeed,
       velocity:copy(state.velocity),position:copy(state.position),orientation:{...state.orientation},bank:state.bank,yawRate:state.yawRate,heading:state.heading,pitch:state.pitch,controlPitch:state.controlPitch,

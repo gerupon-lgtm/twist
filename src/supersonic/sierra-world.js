@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {isSierra10Course} from '../courses/sierra10.js';
+import {createValleyTerrain} from './valley-terrain.js';
 
 const EMPTY = Object.freeze([]);
 const LAND = Object.freeze({tileMetres:2048, tilesPerAxis:13, repeatMetres:320,
@@ -11,7 +13,7 @@ const hash = value => {const n = Math.sin(value * 127.1 + 311.7) * 43758.5453123
 
 /** Flat scenery only. All instance translations are calculated as P - origin on the CPU. */
 export function createSierra10World({course, maxAnisotropy=1, visibility='assisted', groundPatternStrength=.8}={}) {
-  if (course?.id !== 'sierra10' || !course.gates?.length) throw new TypeError('sierra10 course required');
+  if (!isSierra10Course(course) || !course.gates?.length) throw new TypeError('sierra10 course required');
   const group = new THREE.Group();
   group.name = 'sierra10-world';
   const geometries = new Set(), materials = new Set(), instances = [];
@@ -51,6 +53,11 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
   const ground = new THREE.Group(); ground.name = 'sierra-ground'; group.add(ground);
   const tiles = instance(landGeometry, landMaterial, count*count, 'sierra-ground-tiles', ground);
 
+  // Land with relief replaces the flat sheet inside the course; the sheet remains far outside, slightly lower.
+  const relief=course.surface?.kind==='heightfield'?createValleyTerrain({surface:course.surface,texture,period}):null;
+  if (relief) ground.add(relief.group);
+  const landHeight=point=>relief?course.surface.heightAt(point.x,point.z):0;
+
   function setGroundPatternStrength(value) {
     if (disposed || !Number.isFinite(value)) return false;
     const next = clamp(value); if (next === strength) return false; strength = next;
@@ -65,7 +72,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
       pixels[at]=Math.round(177+delta); pixels[at+1]=Math.round(109+delta*.82);
       pixels[at+2]=Math.round(57+delta*.52); pixels[at+3]=255;
     }
-    texture.needsUpdate=true; groundUpdates++; return true;
+    texture.needsUpdate=true; relief?.textureChanged(); groundUpdates++; return true;
   }
 
   const activeMaterial = material(new THREE.MeshBasicMaterial({color:0xdf4295,fog:false}));
@@ -96,7 +103,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
     let offset=waypoint?180:160+hash(seed)*50;
     let point;
     do {point={x:base.x+rx*offset,z:base.z+rz*offset};offset+=80;} while (distanceToPath(point)<100);
-    poles.push({id,position:{x:point.x,y:0,z:point.z},height:waypoint?46:30+hash(seed+37)*20,
+    poles.push({id,position:{x:point.x,y:landHeight(point),z:point.z},height:waypoint?46:30+hash(seed+37)*20,
       angle:Math.atan2(-rz,rx),waypoint});
   }
   course.gates.forEach((gate,i) => addPole(`sierra-point-${String.fromCharCode(65+i)}`,gate.center,gate.right,i+1,true));
@@ -114,18 +121,19 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
   const flagMaterial=material(new THREE.MeshBasicMaterial({color:0xffe3a1,side:THREE.DoubleSide}));
   const flagMesh=instance(flagGeometry,flagMaterial,poles.length,'sierra-route-flags');
   const passObjects=Object.freeze(poles.map(pole => Object.freeze({id:pole.id,
-    position:Object.freeze({x:pole.position.x,y:pole.height*.5,z:pole.position.z}),radius:Math.max(20,pole.height*.55)})));
+    position:Object.freeze({x:pole.position.x,y:pole.position.y+pole.height*.5,z:pole.position.z}),radius:Math.max(20,pole.height*.55)})));
 
   const mountainGeometry=geometry(new THREE.ConeGeometry(1,1,7));
   const mountainMaterial=material(new THREE.MeshLambertMaterial({color:0x7d706b,flatShading:true}));
   const mountains=[];
-  for (const side of [-1,1]) for (let i=0;i<8;i++) {
+  if (!relief) for (const side of [-1,1]) for (let i=0;i<8;i++) {
     const seed=i+12+(side+1)*13;
     const height=700+hash(seed+41)*900;
     mountains.push({position:{x:side*(7500+hash(seed)*1000),y:height/2,z:-7000+i*2000},
       scale:{x:650+hash(seed+5)*500,y:height,z:800+hash(seed+17)*500}});
   }
-  const mountainMesh=instance(mountainGeometry,mountainMaterial,mountains.length,'sierra-distant-mountains');
+  const mountainMesh=instance(mountainGeometry,mountainMaterial,Math.max(1,mountains.length),'sierra-distant-mountains');
+  mountainMesh.count=mountains.length;
   const half=course.arena?.halfExtent??10000, ceiling=course.arena?.maxAltitude??2000;
   const boundaryGeometry=geometry(new THREE.PlaneGeometry(half*2,ceiling));
   const boundaryMaterial=material(new THREE.MeshBasicMaterial({color:0xd5b593,transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide}));
@@ -151,16 +159,17 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
       texture.offset.set(phase.x,phase.z);
       for (let z=0;z<count;z++) for (let x=0;x<count;x++) {
         const worldX=anchorX+(x-middle)*tile, worldZ=anchorZ+(z-middle)*tile, index=z*count+x;
-        matrix.makeTranslation(worldX-origin.x,-origin.y,worldZ-origin.z); tiles.setMatrixAt(index,matrix);
+        matrix.makeTranslation(worldX-origin.x,(relief?-12:0)-origin.y,worldZ-origin.z); tiles.setMatrixAt(index,matrix);
         tilePhases.setXY(index,modulo(worldX-origin.x,period)/period,modulo(worldZ-origin.z,period)/period);
       }
       tilePhases.needsUpdate=true; tiles.instanceMatrix.needsUpdate=true; groundRebases++;
+      relief?.group.position.set(-origin.x,-origin.y,-origin.z);
       for (const {data,mesh} of gates) mesh.position.set(data.center.x-origin.x,data.center.y-origin.y,data.center.z-origin.z);
       for (const {data,mesh} of boundaries) mesh.position.set(data.x-origin.x,ceiling/2-origin.y,data.z-origin.z);
       poles.forEach((pole,index) => {
-        put(poleMesh,index,{...pole.position,y:pole.height/2},{x:1,y:pole.height,z:1});
+        put(poleMesh,index,{...pole.position,y:pole.position.y+pole.height/2},{x:1,y:pole.height,z:1});
         const dx=Math.cos(pole.angle)*9, dz=-Math.sin(pole.angle)*9;
-        put(flagMesh,index,{x:pole.position.x+dx,y:pole.height-5,z:pole.position.z+dz},{x:18,y:10,z:1},pole.angle);
+        put(flagMesh,index,{x:pole.position.x+dx,y:pole.position.y+pole.height-5,z:pole.position.z+dz},{x:18,y:10,z:1},pole.angle);
       });
       mountains.forEach((mountain,index) => put(mountainMesh,index,mountain.position,mountain.scale));
       poleMesh.instanceMatrix.needsUpdate=true; flagMesh.instanceMatrix.needsUpdate=true; mountainMesh.instanceMatrix.needsUpdate=true;
@@ -179,7 +188,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
   return {group,sync,setVisibility,setGroundPatternStrength,getPassObjects:()=>showAssistance&&!disposed?passObjects:EMPTY,
     snapshot:()=>({visible:!disposed,origin:origin?{...origin}:null,rebaseCount,syncCount,gateCount:gates.length,
       mountainCount:mountains.length,poleCount:poles.length,geometryCount:disposed?0:geometries.size,
-      materialCount:disposed?0:materials.size,ground:{kind:'land',...LAND,strength,patternScales:[320,40,8],
+      materialCount:disposed?0:materials.size,ground:{kind:'land',...(relief?{relief:relief.snapshot()}:{}),...LAND,strength,patternScales:[320,40,8],
         rebaseCount:groundRebases,updates:groundUpdates,phase:{...phase},textureCount:disposed?0:1,tileCount:disposed?0:count*count,
         mipmaps:texture.generateMipmaps,anisotropy:texture.anisotropy,wind:{x:0,z:0},disposed},disposed}),
     dispose() {
@@ -187,7 +196,7 @@ export function createSierra10World({course, maxAnisotropy=1, visibility='assist
       for (const mesh of instances) mesh.dispose();
       for (const shape of geometries) shape.dispose();
       for (const paint of materials) paint.dispose();
-      texture.dispose(); group.clear();
+      relief?.dispose(); texture.dispose(); group.clear();
     },
   };
 }
