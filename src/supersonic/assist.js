@@ -1,7 +1,9 @@
 /** Assisted handling for the supersonic airspace. Speed, drag and gate size are untouched. */
 export const SUPERSONIC_ASSIST=Object.freeze({
   // Full tilt turns with this sideways G; half tilt gives half of it.
-  turnG:4,
+  turnG:5,
+  // Above this speed the G grows with speed, so the nose swings equally fast at M1 and M2.
+  turnRateHoldSpeed:340,
   // A pull toward the gate, only when already roughly heading for it.
   pullG:1.5,pullSeconds:1,windowSeconds:6,releaseSeconds:.35,
   fullPullDegrees:4,noPullDegrees:7,
@@ -12,7 +14,9 @@ export const SUPERSONIC_ASSIST=Object.freeze({
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 /** 1 below from, 0 above to, smooth between. */
 const fade=(v,from,to)=>{const x=clamp((v-from)/(to-from),0,1);return 1-x*x*(3-2*x);};
-export const assistTurnG=maxG=>Math.min(SUPERSONIC_ASSIST.turnG,Math.sqrt(Math.max(0,maxG*maxG-1)));
+const speedScale=speed=>Math.max(1,(speed??0)/SUPERSONIC_ASSIST.turnRateHoldSpeed);
+/** Sideways G at full tilt, never above the selected structural limit. */
+export const assistTurnG=(maxG,speed)=>Math.min(SUPERSONIC_ASSIST.turnG*speedScale(speed),Math.sqrt(Math.max(0,maxG*maxG-1)));
 /** The aircraft turns by tan(bank), so equal tilt steps need an atan mapping. */
 export function assistBankDemand(turn,maxG){
   const maximumBank=Math.atan(Math.sqrt(Math.max(0,maxG*maxG-1)));
@@ -27,11 +31,13 @@ export function assistPullG(pilotG,state,gate,profile){
   const seconds=ahead/closing;if(seconds>a.windowSeconds||seconds<a.releaseSeconds)return 0;
   const speed=Math.hypot(v.x,v.z),raw=Math.atan2(dx,-dz)-Math.atan2(v.x,-v.z),error=Math.atan2(Math.sin(raw),Math.cos(raw));
   const authority=fade(Math.abs(error)*180/Math.PI,a.fullPullDegrees,a.noPullDegrees)
-    *fade(Math.abs(pilotG)/assistTurnG(profile.maxG),a.pilotFadeStart,a.pilotFadeEnd)
+    *fade(Math.abs(pilotG)/assistTurnG(profile.maxG,state.speed),a.pilotFadeStart,a.pilotFadeEnd)
     *fade(seconds,a.windowSeconds-1,a.windowSeconds);
-  return clamp(speed*error/a.pullSeconds/profile.gravity,-a.pullG,a.pullG)*authority;
+  const limit=a.pullG*speedScale(state.speed);
+  return clamp(speed*error/a.pullSeconds/profile.gravity,-limit,limit)*authority;
 }
 export function assistedBank(bank,state,gate,profile){
-  const pilotG=Math.tan(bank);
+  // Intent maps tilt to the G available up to M1; scale the same request to the current speed.
+  const pilotG=Math.tan(bank)*assistTurnG(profile.maxG,state.speed)/assistTurnG(profile.maxG);
   return clamp(Math.atan(pilotG+assistPullG(pilotG,state,gate,profile)),-profile.maxBankRadians,profile.maxBankRadians);
 }
