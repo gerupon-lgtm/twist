@@ -1,9 +1,9 @@
 /** Pure new-mode normalization/selection; no storage IO. */
 export const WRIST_INPUT_FIELDS=Object.freeze({
   steerWristDeadzone:Object.freeze({initial:3,min:0,max:8}),
-  maxSteerWrist:Object.freeze({initial:25,min:5,max:40}),
+  maxSteerWrist:Object.freeze({initial:15,min:5,max:40}),
 });
-export const WRIST_SENSITIVITY_PRESETS=Object.freeze({calm:30,normal:25,agile:18});
+export const WRIST_SENSITIVITY_PRESETS=Object.freeze({calm:25,normal:15,agile:12});
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export function normalizeWristInputSettings(value){
   const result=Object.fromEntries(Object.entries(WRIST_INPUT_FIELDS).map(([key,field])=>[key,Number.isFinite(value?.[key])?clamp(value[key],field.min,field.max):field.initial]));

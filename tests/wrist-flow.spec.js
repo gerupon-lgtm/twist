@@ -65,10 +65,10 @@ test('three explicit choices, URL precedence, unchanged old store, preset/reset/
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('twist.steering.v1')).mode)).toBe('twist');
   await page.locator('#start-flow-pose-settings').click();await step(page,'settings');
   for(const mode of ['tilt','twist','wrist']){await page.locator('#steering-'+mode).click();await expect(page.locator('#steering-'+mode)).toHaveAttribute('aria-pressed','true');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('twist.steering.v1')).mode)).toBe(mode);}
-  await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('25');await expect(page.locator('#setting-steerWristDeadzone')).toHaveValue('3');
-  for(const [id,value]of [['calm','30'],['normal','25'],['agile','18']]){await page.locator(`[data-wrist-preset=${id}]`).click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue(value);}
+  await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('15');await expect(page.locator('#setting-steerWristDeadzone')).toHaveValue('3');
+  for(const [id,value]of [['calm','25'],['normal','15'],['agile','12']]){await page.locator(`[data-wrist-preset=${id}]`).click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue(value);}
   await expect(page.locator('#setting-maxSteerTilt')).toHaveValue('15');await expect(page.locator('#setting-maxSteerTwist')).toHaveValue('20');
-  await page.locator('#settings-reset').click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('25');await page.locator('#settings-undo-reset').click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('18');
+  await page.locator('#settings-reset').click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('15');await page.locator('#settings-undo-reset').click();await expect(page.locator('#setting-maxSteerWrist')).toHaveValue('12');
   await page.locator('#start-flow-settings-close').click();await step(page,'pose');await launch(page);await input(page,{wrist:15});await input(page,{wrist:-15});
   const report=await copy(page);expect(report.steer).toBe('wrist');expect(report.input.wrist.calibration.holdInclinationDegrees).toBeCloseTo(45,4);expect(report.input.wrist.angleRangeDegrees).toBeGreaterThan(29.9);
   for(const key of ['maxSteerTilt','steerTiltDeadzone','maxSteerTwist','steerTwistDeadzone'])expect(report.inactiveSettings).toContain(key);expect(report.inactiveSettings).not.toContain('maxSteerWrist');
@@ -88,14 +88,14 @@ test('URL wrist is visit-only until an explicit click on the already-selected wr
 test('wrist preset undo restores the last manual value and repeated selected presets keep history unchanged',async({page})=>{
   await boot(page);await page.locator('#start-flow-pose-settings').click();await step(page,'settings');
   const input=page.locator('#setting-maxSteerWrist'),history=page.locator('[data-range-before=setting-maxSteerWrist]'),undo=page.locator('[data-range-undo=setting-maxSteerWrist]');
-  await expect(input).toHaveValue('25');await expect(history).toHaveText('変更前：—');
+  await expect(input).toHaveValue('15');await expect(history).toHaveText('変更前：—');
   await page.locator('[data-wrist-preset=normal]').click();await expect(history).toHaveText('変更前：—');await expect(undo).toBeDisabled();
   expect(await page.evaluate(()=>localStorage.getItem('twist.range-before.setting-maxSteerWrist'))).toBeNull();
-  await input.focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await expect(input).toHaveValue('27');
-  await page.locator('[data-wrist-preset=agile]').click();await expect(input).toHaveValue('18');await expect(history).toHaveText('変更前：27°');
+  await input.focus();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await expect(input).toHaveValue('17');
+  await page.locator('[data-wrist-preset=agile]').click();await expect(input).toHaveValue('12');await expect(history).toHaveText('変更前：17°');
   const stored=await page.evaluate(()=>localStorage.getItem('twist.range-before.setting-maxSteerWrist'));
-  await page.locator('[data-wrist-preset=agile]').click();await expect(history).toHaveText('変更前：27°');expect(await page.evaluate(()=>localStorage.getItem('twist.range-before.setting-maxSteerWrist'))).toBe(stored);
-  await undo.click();await expect(input).toHaveValue('27');await expect(history).toHaveText('変更前：18°');
+  await page.locator('[data-wrist-preset=agile]').click();await expect(history).toHaveText('変更前：17°');expect(await page.evaluate(()=>localStorage.getItem('twist.range-before.setting-maxSteerWrist'))).toBe(stored);
+  await undo.click();await expect(input).toHaveValue('17');await expect(history).toHaveText('変更前：12°');
 });
 
 test.describe('wrist sensitivity touch feedback',()=>{
@@ -103,7 +103,7 @@ test.describe('wrist sensitivity touch feedback',()=>{
   test('selected preset is visible after tapping and a custom angle clears the selection',async({page})=>{
     await boot(page);await page.locator('#start-flow-pose-settings').click();await step(page,'settings');
     await expect(page.locator('[data-wrist-preset=normal]')).toHaveAttribute('aria-pressed','true');
-    for(const [id,value] of [['calm','30'],['normal','25'],['agile','18']]){
+    for(const [id,value] of [['calm','25'],['normal','15'],['agile','12']]){
       await page.locator(`[data-wrist-preset=${id}]`).tap();
       await expect(page.locator('#setting-maxSteerWrist')).toHaveValue(value);
       await expect(page.locator(`[data-wrist-preset=${id}]`)).toHaveAttribute('aria-pressed','true');

@@ -13,7 +13,7 @@ test('old numeric settings load without saving or changing tilt/twist values',()
   const raw={maxSteerTilt:27,steerTiltDeadzone:2,maxSteerTwist:35,steerTwistDeadzone:7};
   const s=store({'twist.flight-settings.v1':JSON.stringify(raw)}),before=s.getItem('twist.flight-settings.v1');
   const values=loadFlightSettings(s);for(const [key,value]of Object.entries(raw))assert.equal(values[key],value);
-  assert.equal(values.maxSteerWrist,25);assert.equal(values.steerWristDeadzone,3);assert.equal(s.writes.length,0);assert.equal(s.getItem('twist.flight-settings.v1'),before);
+  assert.equal(values.maxSteerWrist,15);assert.equal(values.steerWristDeadzone,3);assert.equal(s.writes.length,0);assert.equal(s.getItem('twist.flight-settings.v1'),before);
   saveFlightSettings(s,{...values,maxSteerWrist:18});assert.equal(JSON.parse(s.getItem('twist.flight-settings.v1')).maxSteerTilt,27);
 });
 test('URL wins only for this visit and explicit selection is the sole persistence boundary',()=>{
@@ -32,7 +32,7 @@ test('tilt and twist commands remain the original numbers in rate and angle bran
   }
 });
 test('wrist feeds the same curve once into normal and Sonic bank while pitch and AB signs agree',()=>{
-  const settings=normalizeFlightSettings({maxBank:30,steerCurve:2}),angles={pitch:-14,wristPitch:-14,wrist:14,steer:-30,twist:0};
+  const settings=normalizeFlightSettings({maxBank:30,steerCurve:2}),angles={pitch:-14,wristPitch:-14,wrist:9,steer:-30,twist:0};
   const normal=flightCommands(angles,{steering:'wrist',pitchMode:'rate',settings});near(normal.bankAngle,.25*Math.PI/6);
   const sonic=supersonicIntent(angles,{steering:'wrist',normalSettings:settings});near(sonic.bankDemand,.25);assert.ok(sonic.pitchDemandRadians<0);assert.equal(sonic.autoAfterburner.pitchInputDegrees,-14);
   for(const value of Object.values(normal))assert.ok(Number.isFinite(value));for(const value of Object.values(WRIST_SENSITIVITY_PRESETS))assert.ok(value>=5&&value<=40);
