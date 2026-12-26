@@ -1,5 +1,6 @@
 import './supersonic-panel.css';
 import {SUPERSONIC_SETTING_FIELDS,loadSupersonicSettings,saveSupersonicSettings} from './supersonic/settings.js';
+import {loadGhostEnabled,saveGhostEnabled} from './supersonic/ghost.js';
 import {createRangeEditor} from './range-editor.js';
 import {createSonicEventConsumer} from './feedback/supersonic-model.js';
 import {viewportInsets} from './viewport-insets.js';
@@ -52,6 +53,11 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   sharedControl.addEventListener('input',syncControl);
   sierraControl.addEventListener('input',()=>{sharedControl.value=sierraControl.value;sharedControl.dispatchEvent(new Event('input'));});
   fields.after(courseNote);
+  const ghostFields=document.createElement('fieldset');ghostFields.id='ghost-settings';ghostFields.className='supersonic-settings';ghostFields.hidden=true;
+  ghostFields.innerHTML='<legend>ゴースト</legend><p>自己ベストの飛行を、青い半透明の機体で同時に飛ばします。門ごとに、ゴーストとの差も表示します。記録はこの端末の中だけに残ります。</p><label for="ghost-enabled"><span>ゴーストを表示</span><select id="ghost-enabled"><option value="on">表示する</option><option value="off">表示しない</option></select></label><p>再開したとき、または次の飛行から反映します。</p>';
+  const ghostSelect=ghostFields.querySelector('select');let ghostEnabled=loadGhostEnabled(storage);ghostSelect.value=ghostEnabled?'on':'off';
+  ghostSelect.addEventListener('input',()=>{ghostEnabled=ghostSelect.value==='on';saveGhostEnabled(storage,ghostEnabled);});
+  courseNote.after(ghostFields);
   const hud=document.createElement('section');hud.id='supersonic-hud';hud.className='supersonic-hud';hud.hidden=true;hud.setAttribute('aria-label','SUPERSONIC FLIGHT');
   const card=document.createElement('div');card.id='supersonic-mach-g';card.className='supersonic-mach-g';
   const mach=document.createElement('strong');mach.id='supersonic-mach';
@@ -96,9 +102,9 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   }
   return {
     setCourse(course){courseOwned=course?.id==='sierra10';hud.setAttribute('aria-label',courseOwned?'SUBSONIC FLIGHT':'SUPERSONIC FLIGHT');fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;},
-    setActive(value){active=value===true;fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;if(!active){hud.hidden=true;noticeUntil=0;notice='';}},
-    getSettings:()=>({...settings}),observeEvents,updateState,getObstacleRects,
+    setActive(value){active=value===true;ghostFields.hidden=!active;fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;if(!active){hud.hidden=true;noticeUntil=0;notice='';}},
+    getSettings:()=>({...settings}),getGhostEnabled:()=>ghostEnabled,observeEvents,updateState,getObstacleRects,
     snapshot:()=>({active,settings:{...settings},effectiveSettings:effective?{...effective}:null,readings:lastState?{...lastState}:null,events:events.snapshot(),notice:noticeUntil?notice:null}),
-    dispose(){fields.remove();courseNote.remove();hud.remove();editors.clear();},
+    dispose(){fields.remove();courseNote.remove();ghostFields.remove();hud.remove();editors.clear();},
   };
 }

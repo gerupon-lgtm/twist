@@ -8,6 +8,7 @@ import {chooseRenderOrigin,relativeToOrigin} from './origin.js';
 import {bodyQuaternion,supersonicCameraFrame,renderRootTranslation,cameraLocalPosition,projectCameraPoint} from './camera.js';
 import {createSupersonicWorld} from './world.js';
 import {createSierra10World} from './sierra-world.js';
+import {ghostAppearance} from './ghost.js';
 
 const SKY=0xb8dce9,plain=v=>({x:v.x,y:v.y,z:v.z}),quat=q=>({...plain(q),w:q.w});
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
@@ -16,6 +17,37 @@ const disposeTree=root=>{
   for(const g of geometries)g.dispose();for(const m of materials)m.dispose();root.clear();
 };
 
+/** One see-through skin for the solid parts only: no exhaust, no light, no collision. */
+function createGhostJet(){
+  const jet=createAircraft(),material=new THREE.MeshLambertMaterial({color:0x2458c8,emissive:0x12357e,transparent:true,opacity:0,depthWrite:false,fog:false});
+  jet.group.traverse(o=>{if(!o.isMesh&&!o.isLine&&!o.isPoints)return;const old=Array.isArray(o.material)?o.material:[o.material];if(!o.isMesh||old.some(m=>m.transparent))o.visible=false;for(const m of old)m.dispose();o.material=material;});
+  jet.group.name='supersonic-ghost';jet.group.visible=false;
+  const picture=document.createElement('canvas');picture.width=picture.height=64;const g=picture.getContext('2d'),fill=g.createRadialGradient(32,32,2,32,32,31);
+  fill.addColorStop(0,'rgba(255,255,255,.95)');fill.addColorStop(.22,'rgba(120,180,255,.85)');fill.addColorStop(.55,'rgba(36,88,200,.45)');fill.addColorStop(1,'rgba(36,88,200,0)');g.fillStyle=fill;g.fillRect(0,0,64,64);
+  const texture=new THREE.CanvasTexture(picture),glowMaterial=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:0,depthWrite:false,fog:false});
+  const glow=new THREE.Sprite(glowMaterial);glow.name='supersonic-ghost-glow';glow.visible=false;
+  // A flat ribbon facing the camera; fixed buffers are rewritten each frame.
+  const points=13,geometry=new THREE.BufferGeometry(),positions=new Float32Array(points*6),colors=new Float32Array(points*8),index=[];
+  for(let i=0;i<points;i++){const a=.95*(1-i/(points-1));for(const side of [0,4])colors.set([.14,.35,.78,a],i*8+side);if(i)index.push(i*2-2,i*2-1,i*2,i*2-1,i*2+1,i*2);}
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.BufferAttribute(colors,4));geometry.setIndex(index);
+  const trailMaterial=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide}),trail=new THREE.Mesh(geometry,trailMaterial);trail.name='supersonic-ghost-trail';trail.frustumCulled=false;trail.visible=false;
+  const parts=[jet.group,glow,trail],along=new THREE.Vector3(),toEye=new THREE.Vector3();
+  return {group:jet.group,material,parts,
+    update(ghost,origin,eye,look,distance){
+      relativeToOrigin(ghost.position,origin,jet.group.position);jet.group.quaternion.copy(bodyQuaternion(ghost.orientation));jet.group.scale.setScalar(look.scale);material.opacity=look.opacity;
+      glow.position.copy(jet.group.position);glow.scale.setScalar(look.scale*4);glowMaterial.opacity=Math.min(1,look.opacity*1.2);trailMaterial.opacity=look.opacity;
+      const path=ghost.trail??[],usable=path.length===points&&distance>60;
+      if(usable){path.forEach((p,i)=>{
+          const next=path[Math.min(points-1,i+1)],before=path[Math.max(0,i-1)],x=p.x-origin.x,y=p.y-origin.y,z=p.z-origin.z;
+          along.set(before.x-next.x,before.y-next.y,before.z-next.z);toEye.set(eye.x-p.x,eye.y-p.y,eye.z-p.z);const range=toEye.length();along.cross(toEye);if(along.lengthSq()<1e-6)along.set(1,0,0);along.normalize().multiplyScalar(Math.min(look.scale*.55,range*.011));
+          positions.set([x+along.x,y+along.y,z+along.z,x-along.x,y-along.y,z-along.z],i*6);
+          // Keep the ribbon off the player's own aircraft.
+          colors[i*8+3]=colors[i*8+7]=.95*(1-i/(points-1))*Math.max(0,Math.min(1,(range-20)/50));});geometry.attributes.position.needsUpdate=geometry.attributes.color.needsUpdate=true;}
+      const shown=look.opacity>.01;jet.group.visible=glow.visible=shown;trail.visible=shown&&usable;
+    },
+    hide(){for(const part of parts)part.visible=false;},
+    dispose(){disposeTree(jet.group);material.dispose();texture.dispose();glowMaterial.dispose();geometry.dispose();trailMaterial.dispose();}};
+}
 /** Drawing only; the fixture API takes poses, never writes to a stage/kernel. */
 export function createSupersonicRenderer(canvas,{course,visibility='assisted',display='bank',cameraMode='overlay'}={}){
   let renderer;
@@ -28,6 +60,7 @@ export function createSupersonicRenderer(canvas,{course,visibility='assisted',di
   scene.add(new THREE.HemisphereLight(0xf4fcff,0x658384,2.4));
   const sun=new THREE.DirectionalLight(0xfff8e7,2.6);sun.position.set(-35,65,30);scene.add(sun);
   const worldJet=createAircraft();worldJet.group.name='supersonic-physical-aircraft';root.add(worldJet.group);
+  let ghostJet=null,ghostView=null;
   const craftScene=new THREE.Scene(),craftCamera=new THREE.OrthographicCamera(-1,1,1,-1,1,1000);craftCamera.position.z=200;
   craftScene.add(new THREE.HemisphereLight(0xf4fcff,0x7896a2,2.4));const craftSun=sun.clone();craftScene.add(craftSun);
   const craft=new THREE.Group(),overlayJet=createAircraft();overlayJet.group.rotation.x=Math.PI/2;overlayJet.group.scale.setScalar(13);craft.add(overlayJet.group);craftScene.add(craft);
@@ -60,6 +93,14 @@ export function createSupersonicRenderer(canvas,{course,visibility='assisted',di
     world.sync(origin,time,state);relativeToOrigin(state.position,origin,worldJet.group.position);worldJet.group.quaternion.copy(body);
     // The actual external solid stays scale1 and uses the same pose as the contact hull.
     worldJet.group.visible=mode==='chase';craft.visible=mode==='overlay';
+    ghostView=null;
+    if(options.ghost){
+      ghostJet??=createGhostJet();if(!ghostJet.group.parent)root.add(...ghostJet.parts);
+      const p=options.ghost.position,distance=Math.hypot(p.x-state.position.x,p.y-state.position.y,p.z-state.position.z),look=ghostAppearance(distance);
+      ghostJet.update(options.ghost,origin,frame.viewPosition,look,distance);
+      ghostView={distance,...look};
+    }
+    else ghostJet?.hide();
     const exhaustState={mach:phase==='running'&&!state.grounded&&!state.complete?state.mach:0,timeSeconds:time};
     worldJet.setPower(state.throttle,state.afterburner?.active,exhaustState);overlayJet.setPower(state.throttle,state.afterburner?.active,exhaustState);
     const effectParent=mode==='overlay'?overlayJet.group:worldJet.group;if(effects.craftGroup.parent!==effectParent)effectParent.add(effects.craftGroup);
@@ -77,7 +118,7 @@ export function createSupersonicRenderer(canvas,{course,visibility='assisted',di
       craftScreenQuaternion:quat(craftCamera.quaternion.clone().invert().multiply(craft.quaternion)),viewPosition:plain(frame.viewPosition),viewPitch:frame.viewPitch,viewAssistance:0,displayRoll:frame.displayRoll,
       fieldOfView:{...fieldOfView},cameraClipping:{near:camera.near,far:camera.far},cameraPosition:plain(camera.position),craftScreen:mode==='chase'?projectCameraPoint(cameraLocalPosition(lastState.position,frame),width,height,camera.fov):{x:width/2,y:height/2},
       cameraMode:mode,display:displayMode,visibility:view,craftVisible:craft.visible||worldJet.group.visible,chaseAngles:chaseAngles?{...chaseAngles}:null,aircraft:worldJet.diagnostics(),
-      speedEffects:{...effects.snapshot(),extraFov,baseVerticalFov,highSpeedShake:lastInput.highSpeedShake!==false},world:world.snapshot(),
+      speedEffects:{...effects.snapshot(),extraFov,baseVerticalFov,highSpeedShake:lastInput.highSpeedShake!==false},ghost:ghostView?{...ghostView}:null,world:world.snapshot(),
       gpu:{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs?.length??0,calls:renderer.info.render.calls},disposed};
   }
   /** Offscreen GPU marker through this exact root, camera and origin. No physics hooks. */
@@ -126,6 +167,6 @@ export function createSupersonicRenderer(canvas,{course,visibility='assisted',di
     setVisibility:value=>change(()=>{view=normalizeVisibility(value);world.setVisibility(view);}),setDisplay:value=>change(()=>{displayMode=value==='fixed'?'fixed':'bank';}),
     setCameraMode:value=>change(()=>{mode=normalizeCameraMode(value);chaseAngles=null;}),resetDisplayRotation:()=>change(()=>{phoneRoll=0;chaseAngles=null;lastInput={...lastInput,displayTwist:0,displayScreenOffset:0};}),
     setGroundPatternStrength(value){if(!disposed&&world.setGroundPatternStrength(value))render();},getPassObjects:world.getPassObjects,drawMarkerDiagnostic,drawContactDiagnostic,readFrameDiagnostic,
-    dispose(){if(disposed)return;disposed=true;effects.dispose();world.dispose();disposeTree(worldJet.group);disposeTree(overlayJet.group);renderer.dispose();scene.clear();craftScene.clear();},
+    dispose(){if(disposed)return;disposed=true;effects.dispose();world.dispose();ghostJet?.dispose();disposeTree(worldJet.group);disposeTree(overlayJet.group);renderer.dispose();scene.clear();craftScene.clear();},
   };
 }

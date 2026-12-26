@@ -20,6 +20,7 @@ import {SIERRA_COURSE_ID,withSierraSegmentLabels} from './courses/sierra50.js';
 import {SIERRA10_COURSE_ID} from './courses/sierra10.js';
 import {SONIC_WAVE_COURSE_ID} from './courses/sonic-wave.js';
 import {DAILY_COURSE_ID,dailyDateKey,dailyDateLabel} from './courses/daily.js';
+import {createGhostStore,createGhostRecorder,ghostSplits,ghostGap,formatGhostGap} from './supersonic/ghost.js';
 import {createDailyLog,dailyTargets,dailyResultText,DAILY_MEDALS} from './daily-log.js';
 import {createSupersonicStage} from './supersonic/stage.js';
 import {createSupersonicProfile} from './supersonic/profile.js';
@@ -86,6 +87,7 @@ let flowUI=null,flowCoordinator=null,briefingUI=null,flowPermissionAwaiting=fals
 app.dataset.startFlow=flowEnabled?'on':'legacy';
 let selectedCourse=getCourse(loadCourseChoice(courseStorage,location.search));
 const dailyLog=createDailyLog(courseStorage);
+const ghostStore=createGhostStore(courseStorage),ghostRecorder=createGhostRecorder();let activeGhost=null;
 let phase = 'intro';
 let playMode = flowEnabled ? flowDev&&flowParameters.get('mode')==='explore'?'explore':'flight' : flowParameters.get('mode')==='flight'?'flight':'explore';
 if(playMode==='explore'&&isSupersonicCourse(selectedCourse))selectedCourse=getCourse('easy');
@@ -129,6 +131,19 @@ function courseTimeSnapshot(){
   if(courseTime)return {...courseTime};
   if(sonicMode()){const key=sonicBestKey();return {courseId:selectedCourse.id,courseKey:key,mode:'flight',seconds:null,bestSeconds:sonicBests.best(key),newBest:false,saved:null};}
   return {courseId:selectedCourse.id,courseKey:courseBestKey(selectedCourse,playMode),mode:playMode,seconds:null,bestSeconds:courseBests.best(selectedCourse,playMode),newBest:false,saved:null};
+}
+/** Shown and compared only when enabled; every completed flight may still become the next ghost. */
+function applyGhost(){if(!sonicMode())return;activeGhost=sonicPanel.getGhostEnabled()?ghostStore.get(sonicBestKey()):null;stage.setGhost(activeGhost);}
+function withGhostGap(text,state,language){
+  const gap=activeGhost?ghostGap(activeGhost,state.supersonic,state.collected-1):null;
+  return gap===null?text:`${text}${language==='ja'?' ゴーストと ':' · GHOST '}${formatGhostGap(gap)}${language==='ja'?'秒':'s'}`;
+}
+/** Call once per completed flight: compares first, then lets this flight replace the ghost. */
+function finishGhost(state){
+  const previous=activeGhost;ghostRecorder.add(state.supersonic);
+  ghostStore.save(sonicBestKey(),{seconds:courseTime.seconds,splits:ghostSplits(state.supersonic),samples:ghostRecorder.recording().samples});
+  if(!previous)return '';const gap=courseTime.seconds-previous.seconds;
+  return Math.abs(gap)<.05?'ゴーストと同着。':gap<0?`ゴーストより${(-gap).toFixed(1)}秒速い！`:`ゴーストまであと${(Math.ceil(gap*10)/10).toFixed(1)}秒。`;
 }
 function dailyClearText(sonic){
   const targets=dailyTargets(selectedCourse),done=dailyLog.complete(selectedCourse.dateKey,courseTime.seconds,targets);
@@ -596,6 +611,7 @@ function run(mode,reason) {
   if (mode === 'sensor' && craftReference && latestQuaternion) craftQuaternion.copy(compensationQuaternion(craftReference, latestQuaternion));
   else craftQuaternion.identity();
   if(dailyMode())dailyLog.play(selectedCourse.dateKey);
+  applyGhost();
   setPhase('running');
   activeFrameAt=performance.now();
   if(flowEnabled||sonicMode())previousFrame=activeFrameAt;
@@ -1129,7 +1145,7 @@ function frame(now) {
     const state = stage.getStatus();
     if(state.supersonic)sonicPanel.observeEvents(state,{phase,now});
     let activeSeconds=wasRunning?Math.max(0,(now-activeFrameAt)/1000):0;
-    if(wasRunning&&state.supersonic){sonicActivity.advance(activeSeconds,state.supersonic);activeSeconds=Math.max(0,activeSeconds-(state.supersonic.timing?.terminalRemainder??0));}
+    if(wasRunning&&state.supersonic){ghostRecorder.add(state.supersonic);sonicActivity.advance(activeSeconds,state.supersonic);activeSeconds=Math.max(0,activeSeconds-(state.supersonic.timing?.terminalRemainder??0));}
     if(wasRunning){
       const targetVisible=targetCenterInViewport(state);
       routeTiming.advance(activeSeconds,{...state,targetVisible,exitVisible:state.collected===state.total&&targetCenterInPlayArea(state)});activeFrameAt=now;
@@ -1147,19 +1163,21 @@ function frame(now) {
       const language=normalizeHudLanguage(flightPanel.getSettings().hudLanguage),missed=state.supersonic?.gateResults?.[state.collected-1]?.missed===true;
       if(!missed)feedback.event('collect');
       else if(state.collected===state.total){exitNoticeUntil=now+3500;feedback.exitOpened();}
-      if(missed)showToast(missNotice(state,language));
-      else if(state.collected===state.total&&visibility==='assisted'){exitNoticeUntil=now+3500;feedback.exitOpened();showToast(language==='ja'?(state.pointName?`出口 ${state.pointName}が開きました。黄色と白の門へ向かいましょう。`:'出口が開きました。黄色と白の門へ向かいましょう。'):hudText(language,'exitOpen')+(state.pointName?` · ${state.pointName}`:''));}
-      else showToast(hudCollectedNotice(state,language));
+      const ghostNotice=text=>sonicMode()?withGhostGap(text,state,language):text;
+      if(missed)showToast(ghostNotice(missNotice(state,language)));
+      else if(state.collected===state.total&&visibility==='assisted'){exitNoticeUntil=now+3500;feedback.exitOpened();showToast(ghostNotice(language==='ja'?(state.pointName?`出口 ${state.pointName}が開きました。黄色と白の門へ向かいましょう。`:'出口が開きました。黄色と白の門へ向かいましょう。'):hudText(language,'exitOpen')+(state.pointName?` · ${state.pointName}`:'')));}
+      else showToast(ghostNotice(hudCollectedNotice(state,language)));
     }
     if (state.complete && phase === 'running') {
       const segments=sonicMode()?recordedSegments():routeTiming.snapshot();
       if(segments.every(segment=>Number.isFinite(segment.seconds)))courseTime=sonicMode()?sonicBests.complete(sonicBestKey(),sonicActivity.snapshot().activeSeconds+(state.supersonic.penaltySeconds??0)):courseBests.complete(selectedCourse,playMode,segments.reduce((sum,segment)=>sum+segment.seconds,0));
+      const ghostText=sonicMode()&&courseTime?finishGhost(state):'';
       halt();
       setPhase('complete');
       feedback.event('clear');
       dialog({ title: '出口に到着しました', description: sonicMode()?sonicClearText(state.supersonic):playMode === 'flight' ? `${state.total}つの光を集めて飛行クリア。傾きとスロットルは操作しやすかったですか？` : `${state.total}つの光を集めて、探索クリア。傾きと回転は操作しやすかったですか？`, note: '楽な持ち方に戻してから、もう一度試せます。', action: 'もう一度遊ぶ' });
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'clear', flightSession.lastLegSnapshot()));
-      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)}:state.supersonic?.missedGates?{description:sonicClearText(state.supersonic)}:{})});
+      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)+ghostText}:state.supersonic?.missedGates||ghostText?{description:sonicClearText(state.supersonic)+ghostText}:{})});
     }
     if (state.grounded && phase === 'running') {
       let description = '地面まで0mで接触しました。';

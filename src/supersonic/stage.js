@@ -2,6 +2,7 @@ import {createSupersonicProfile} from './profile.js';
 import {SUPERSONIC_COURSE} from './course.js';
 import {createSupersonicState,advanceSupersonic} from './physics.js';
 import {createSupersonicRenderer} from './renderer.js';
+import {sampleGhost,ghostTrail} from './ghost.js';
 import {assistTurnG} from './assist.js';
 import {abLaneStatus} from '../ab-straight.js';
 
@@ -42,11 +43,12 @@ export function supersonicBoundaryStatus(state,profile,course){
 export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,supersonicSettings}={}){
   let requestedSettings=supersonicSettings,profile=createSupersonicProfile(requestedSettings,course);
   let state=createSupersonicState(profile,course,{attemptId:nextAttempt()}),disposed=false,running=false,lastInput={};
-  let events=EMPTY,afterburnerMotion=EMPTY,timing;
+  let events=EMPTY,afterburnerMotion=EMPTY,timing,ghost=null;
   const clearFrame=()=>{events=EMPTY;afterburnerMotion=EMPTY;timing={requestedSeconds:0,advancedSeconds:0,
     carriedInSeconds:state.pendingSeconds,carriedOutSeconds:state.pendingSeconds,
     terminalRemainder:0,remainingSeconds:0,windowCount:0,reason:null};};
-  function draw(dt=0){renderer.sync(state,lastInput,dt,{phase:running?'running':'paused',events});}
+  const ghostView=()=>{const pose=sampleGhost(ghost,state.simulationSeconds);return pose&&{...pose,trail:ghostTrail(ghost,state.simulationSeconds)};};
+  function draw(dt=0){renderer.sync(state,lastInput,dt,{phase:running?'running':'paused',events,...(ghost?{ghost:ghostView()}:{})});}
   function update(dt,input={}){
     if(disposed)return;lastInput={...lastInput,...input};clearFrame();
     const canonical={...(input.supersonic??{}),paused:input.paused===true||input.supersonic?.paused===true};
@@ -110,6 +112,8 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
   clearFrame();draw();
   return {resize:renderer.resize,update,getStatus,reset,launchFlight(){if(disposed||state.complete||state.grounded)return;running=true;clearFrame();draw();},
     setVisibility:renderer.setVisibility,setGroundPatternStrength:renderer.setGroundPatternStrength,getPassObjects:renderer.getPassObjects,setDisplay:renderer.setDisplay,setCameraMode:renderer.setCameraMode,
+    /** Display only: a recorded flight replayed at this attempt's flight time. */
+    setGhost(value){if(disposed)return;ghost=value??null;draw();},
     resetDisplayRotation:renderer.resetDisplayRotation,getRenderDiagnostics:()=>renderer.snapshot(),
     dispose(){if(disposed)return;disposed=true;renderer.dispose();},
   };
