@@ -16,7 +16,7 @@ function nextAttempt(explicit){
 /** Advisory only. Authority comes from this model's available support, never normal 40° bank. */
 export function supersonicBoundaryStatus(state,profile,course){
   const half=course.arena.halfExtent,position=state.position,velocity=state.velocity;
-  const lateral=Math.min(Math.sqrt(Math.max(0,state.availableNormalAcceleration**2-profile.gravity**2)),profile.assist?assistTurnG(profile.maxG,state.speed)*profile.gravity:Infinity);
+  const lateral=Math.min(Math.sqrt(Math.max(0,state.availableNormalAcceleration**2-profile.gravity**2)),profile.assist?assistTurnG(profile.maxG,state.speed,profile.assist)*profile.gravity:Infinity);
   const turnRadius=lateral>1e-8?state.speed**2/lateral:null;
   const warningDistance=clamp((turnRadius??half)+state.speed*2,1000,half*.75);
   const clearance=half-Math.max(Math.abs(position.x),Math.abs(position.z));
@@ -87,7 +87,7 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
     const targetLocal=renderer.localPosition(target),afterburner={...state.afterburner},metrics={...state.metrics},gateResults=state.gateResults.map(row=>({...row}));
     const targetGate={id:gate.id,index:gate.index,center:copy(gate.center),normal:copy(gate.normal),right:copy(gate.right),up:copy(gate.up),radius:gate.radius};
     const sibling={...state,position:copy(state.position),velocity:copy(state.velocity),orientation:{...state.orientation},supportAcceleration:copy(state.supportAcceleration),crossingState:{...state.crossingState},afterburner,metrics,gateResults,
-      effectiveSettings:{...profile.effectiveSettings},...(profile.presentationReferenceSpeed?{presentationReferenceSpeed:profile.presentationReferenceSpeed}:{}),activeGate:targetGate,events,timing:{...timing},availableNormalAcceleration:state.availableNormalAcceleration,
+      effectiveSettings:{...profile.effectiveSettings},...(profile.assist?{assist:profile.assist}:{}),...(profile.presentationReferenceSpeed?{presentationReferenceSpeed:profile.presentationReferenceSpeed}:{}),activeGate:targetGate,events,timing:{...timing},availableNormalAcceleration:state.availableNormalAcceleration,
       terminal:state.terminal?structuredClone(state.terminal):null,renderDiagnostics:visual,simulationSeconds:state.simulationSeconds,attemptId:state.attemptId};
     return {...visual,collected:state.collected,total:state.total,course:{id:course.id,name:course.name,targetCount:state.total,profile:'supersonic'},stageSize:{halfExtent:course.arena.halfExtent,width:course.arena.width,depth:course.arena.depth},
       boundary:supersonicBoundaryStatus(state,profile,course),boundaryAppearance:{advisory:true},turnGravity:profile.gravity,

@@ -8,6 +8,9 @@ export const SIERRA10_FLIGHT_PROFILE=freeze({id:'sierra10-subsonic-v1',startSpee
  // Full dry thrust balances drag at 250m/s; AB momentum coasts rather than disappearing.
  dryThrust:8*(250/340)**2,afterburnerThrust:20,presentationReferenceSpeed:300,validationSpeeds:[150,250,300],
  fuel:{capacity:100,startFuel:60,drainPerSecond:4,gateReward:12,lowAltitude:{maxClearance:160,minSpeed:100,perSecond:.75}},
+ // Bends reach 78 degrees over 2.5km, so assisted flight needs a tighter circle than the open airspace:
+ // about 15 degrees per second at full tilt, the same at every speed of this course.
+ assist:{turnG:4,turnRateHoldSpeed:150,pullG:1},
  settings:{maxG:9,fuelMode:'gauge',pitchGain:.35,radarRange:5000}});
 const positions=SIERRA10_PROJECTION.points.map(p=>p.position),[A,B]=positions,dx=B.x-A.x,dz=B.z-A.z,length=Math.hypot(dx,dz);
 const start=point(A.x-1000*dx/length,A.y,A.z-1000*dz/length);

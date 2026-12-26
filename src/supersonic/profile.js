@@ -25,12 +25,13 @@ export const SUPERSONIC_PROFILE_DEFAULTS = freeze({
   hull: SUPERSONIC_AIRCRAFT_HULL, hullId: SUPERSONIC_AIRCRAFT_HULL_ID, hullScale: SUPERSONIC_AIRCRAFT_HULL_SCALE,
 });
 export function createSupersonicProfile(value,course) {
-  const {settings,...overrides}=course?.flightProfile??{};
-  const effectiveSettings = normalizeSupersonicSettings(settings??value);
+  const {settings,assist,...overrides}=course?.flightProfile??{};
+  // A course may fix its aircraft settings, but how the player steers stays the player's choice.
+  const effectiveSettings = normalizeSupersonicSettings(settings?{...settings,controlMode:value?.controlMode}:value);
   const { maxG, fuelMode, pitchGain } = effectiveSettings;
   const physics = { ...SUPERSONIC_PROFILE_DEFAULTS, ...overrides, maxG, fuelMode, pitchGain,
     // Absent in expert mode, so its fingerprint and personal bests stay unchanged.
-    ...(effectiveSettings.controlMode === 'assist' ? { assist: SUPERSONIC_ASSIST } : {}) };
+    ...(effectiveSettings.controlMode === 'assist' ? { assist: { ...SUPERSONIC_ASSIST, ...assist } } : {}) };
   return freeze({ ...physics, effectiveSettings, maxBankRadians: Math.atan(Math.sqrt(maxG * maxG - 1)),
     maxPitchRadians: physics.referencePitchDegrees * pitchGain * Math.PI / 180,
     fingerprint: supersonicFingerprint(physics) });

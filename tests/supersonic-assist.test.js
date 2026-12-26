@@ -15,12 +15,14 @@ const seeded=(profile,speed,position={},heading=0)=>Object.assign(createSuperson
 const input=(tilt,mode='assist')=>({...supersonicIntent({pitch:0,steer:tilt,twist:0},{effectiveSettings:{controlMode:mode},throttle:1}),afterburnerRequested:true});
 const fly=(state,profile,steer,limit=120)=>{for(let i=0;i<limit*60&&!state.complete&&!state.grounded;i++)state=advanceSupersonic(state,typeof steer==='function'?steer(state):steer,1/60,profile,course).state;return state;};
 
-test('expert keeps the released physics and personal-best identity; sierra never becomes assisted',()=>{
+test('expert keeps the released physics and personal-best identity, on both course families',()=>{
   assert.equal(expert.fingerprint,createSupersonicProfile().fingerprint);assert.equal(expert.assist,undefined);
   assert.equal(expert.fingerprint,'s1-79e7b8101100fd02');
   assert.notEqual(supersonicBestKey(assist,course),supersonicBestKey(expert,course));
-  const sierra=createSupersonicProfile({controlMode:'assist'},SIERRA10_COURSE);
-  assert.equal(sierra.assist,undefined);assert.equal(sierra.effectiveSettings.controlMode,'expert');
+  // Recorded from v0.1.65: old records on this course must stay reachable in expert mode.
+  assert.equal(supersonicBestKey(createSupersonicProfile({controlMode:'expert'},SIERRA10_COURSE),SIERRA10_COURSE),'supersonic:s1-4249012315230d25');
+  const sierra=createSupersonicProfile({controlMode:'assist',maxG:4,fuelMode:'unlimited'},SIERRA10_COURSE);
+  assert.equal(sierra.assist.turnRateHoldSpeed,150);assert.deepEqual([sierra.effectiveSettings.controlMode,sierra.maxG,sierra.fuelMode],['assist',9,'gauge']);
 });
 test('settings without a choice start assisted, and an expert choice survives reload',()=>{
   const data=new Map([['twist.supersonic-settings.v1','{"maxG":7}']]),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};

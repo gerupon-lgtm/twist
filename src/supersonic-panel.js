@@ -42,7 +42,15 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   }
   fields.append(saveText);(settingsHost??document.getElementById('flight-adjustments')??app).append(fields);
   const courseNote=document.createElement('fieldset');courseNote.id='sierra10-settings';courseNote.hidden=true;courseNote.className='supersonic-settings';
-  courseNote.innerHTML='<legend>シエラ1/10・亜音速の設定</legend><p>初速150m/s・通常推力の水平終速250m/s・AB上限300m/s・最大9G。燃料はゲージ制です。高速空域の保存設定は変えません。</p>';
+  courseNote.innerHTML='<legend>シエラ1/10・亜音速の設定</legend><p>初速150m/s・通常推力の水平終速250m/s・AB上限300m/s・最大9G。燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
+  const controlField=SUPERSONIC_SETTING_FIELDS.find(field=>field.key==='controlMode'),controlLabel=document.createElement('label'),controlCaption=document.createElement('span'),sierraControl=document.createElement('select');
+  controlLabel.htmlFor=sierraControl.id='sierra10-controlMode';controlCaption.textContent=labels.controlMode;
+  for(const option of controlField.options)sierraControl.add(new Option(optionLabels[option.value],option.value));
+  controlLabel.append(controlCaption,sierraControl);courseNote.append(controlLabel);
+  // One saved choice, shown in both course groups. The original control owns saving.
+  const sharedControl=fields.querySelector('#supersonic-controlMode'),syncControl=()=>{sierraControl.value=settings.controlMode;};syncControl();
+  sharedControl.addEventListener('input',syncControl);
+  sierraControl.addEventListener('input',()=>{sharedControl.value=sierraControl.value;sharedControl.dispatchEvent(new Event('input'));});
   fields.after(courseNote);
   const hud=document.createElement('section');hud.id='supersonic-hud';hud.className='supersonic-hud';hud.hidden=true;hud.setAttribute('aria-label','SUPERSONIC FLIGHT');
   const card=document.createElement('div');card.id='supersonic-mach-g';card.className='supersonic-mach-g';
