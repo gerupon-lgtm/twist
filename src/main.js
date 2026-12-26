@@ -19,6 +19,8 @@ import {courseStageDimensions,courseRecordMetadata,courseRadarRange} from './cou
 import {SIERRA_COURSE_ID,withSierraSegmentLabels} from './courses/sierra50.js';
 import {SIERRA10_COURSE_ID} from './courses/sierra10.js';
 import {SONIC_WAVE_COURSE_ID} from './courses/sonic-wave.js';
+import {DAILY_COURSE_ID,dailyDateKey,dailyDateLabel} from './courses/daily.js';
+import {createDailyLog,dailyTargets,dailyResultText,DAILY_MEDALS} from './daily-log.js';
 import {createSupersonicStage} from './supersonic/stage.js';
 import {createSupersonicProfile} from './supersonic/profile.js';
 import {supersonicIntent} from './supersonic/intent.js';
@@ -83,6 +85,7 @@ const briefingPreferences=createBriefingPreferences(courseStorage);
 let flowUI=null,flowCoordinator=null,briefingUI=null,flowPermissionAwaiting=false;
 app.dataset.startFlow=flowEnabled?'on':'legacy';
 let selectedCourse=getCourse(loadCourseChoice(courseStorage,location.search));
+const dailyLog=createDailyLog(courseStorage);
 let phase = 'intro';
 let playMode = flowEnabled ? flowDev&&flowParameters.get('mode')==='explore'?'explore':'flight' : flowParameters.get('mode')==='flight'?'flight':'explore';
 if(playMode==='explore'&&isSupersonicCourse(selectedCourse))selectedCourse=getCourse('easy');
@@ -108,7 +111,8 @@ let inputMode = null;
 let inputHeld=false,lastPauseReason='',exitNoticeUntil=0,activeFrameAt=0;
 const inputTransitions=[];
 function sonicMode(){return playMode==='flight'&&isSupersonicCourse(selectedCourse);}
-function waveMode(){return selectedCourse.id===SONIC_WAVE_COURSE_ID;}
+function dailyMode(){return playMode==='flight'&&selectedCourse.id===DAILY_COURSE_ID;}
+function waveMode(){return selectedCourse.id===SONIC_WAVE_COURSE_ID||selectedCourse.id===DAILY_COURSE_ID;}
 function sierra10Mode(){return selectedCourse.id===SIERRA10_COURSE_ID;}
 function effectivePitchMode(){return sonicMode()?'angle':pitchMode;}
 function currentSonicProfile(state=stage?.getStatus()){return createSupersonicProfile(state?.supersonic?.effectiveSettings??sonicPanel?.getSettings()??loadSupersonicSettings(courseStorage),selectedCourse);}
@@ -126,12 +130,24 @@ function courseTimeSnapshot(){
   if(sonicMode()){const key=sonicBestKey();return {courseId:selectedCourse.id,courseKey:key,mode:'flight',seconds:null,bestSeconds:sonicBests.best(key),newBest:false,saved:null};}
   return {courseId:selectedCourse.id,courseKey:courseBestKey(selectedCourse,playMode),mode:playMode,seconds:null,bestSeconds:courseBests.best(selectedCourse,playMode),newBest:false,saved:null};
 }
+function dailyClearText(sonic){
+  const targets=dailyTargets(selectedCourse),done=dailyLog.complete(selectedCourse.dateKey,courseTime.seconds,targets);
+  return done?dailyResultText({medal:done.medal,seconds:courseTime.seconds,targets,streak:dailyLog.streak(selectedCourse.dateKey),missed:sonic?.missedGates??0,penaltySeconds:sonic?.penaltySeconds??0}):sonicClearText(sonic);
+}
+/** Yesterday's course stays flyable until the player returns to the course list. */
+function refreshDailyCourse(){if(selectedCourse.id===DAILY_COURSE_ID&&selectedCourse.dateKey!==dailyDateKey())selectCourse(DAILY_COURSE_ID);}
+function dailyCard(course,bestSeconds){
+  const targets=dailyTargets(course),medal=dailyLog.day(course.dateKey)?.medal,streak=dailyLog.streak(course.dateKey);
+  return {choiceDetail:[dailyDateLabel(course.dateKey),medal?DAILY_MEDALS[medal]:streak?`連続${streak}日`:`門${course.targetCount}枚＋出口`].join('・'),
+    detail:`金 ${formatCourseTime(targets.gold)} · 銀 ${formatCourseTime(targets.silver)} · 完走で銅 · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,
+    bestLabel:formatCourseTime(bestSeconds)+(medal?` · ${DAILY_MEDALS[medal]}`:'')+(streak?` · 連続${streak}日`:'')};
+}
 function missNotice(state,language){
   const seconds=state.supersonic.penaltySeconds/state.supersonic.missedGates;
   return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${selectedCourse.gates?.[state.collected]?.pointName??state.collected+1}`}`;
 }
 function sonicClearText(sonic){
-  const missed=sonic?.missedGates??0;const cleared=sierra10Mode()?'シエラ1/10クリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
+  const missed=sonic?.missedGates??0;const cleared=sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
   return `${cleared}MISS ${missed}回で、タイムに${sonic.penaltySeconds}秒を加えました。`;
 }
 function sonicReport(){
@@ -315,6 +331,8 @@ function applyCourseUI(){
   if(!select.querySelector('option[value="sierra50"]')){const option=document.createElement('option');option.value=SIERRA_COURSE_ID;option.textContent=getCourse(SIERRA_COURSE_ID).name;select.append(option);}
   if(playMode==='flight'&&!select.querySelector('option[value="supersonic"]')){const option=document.createElement('option');option.value='supersonic';option.textContent='高速空域（試作）';select.append(option);}
   const sonicOption=select.querySelector('option[value="supersonic"]');if(sonicOption){sonicOption.hidden=playMode!=='flight';sonicOption.disabled=playMode!=='flight';}
+  if(!select.querySelector('option[value="daily"]')){const option=document.createElement('option');option.value=DAILY_COURSE_ID;select.prepend(option);}
+  const dailyOption=select.querySelector('option[value="daily"]');dailyOption.textContent=getCourse(DAILY_COURSE_ID).name;dailyOption.hidden=playMode!=='flight';dailyOption.disabled=playMode!=='flight';
   if(!select.querySelector('option[value="sonic-wave"]')){const option=document.createElement('option');option.value=SONIC_WAVE_COURSE_ID;option.textContent=getCourse(SONIC_WAVE_COURSE_ID).name;select.append(option);}
   const waveOption=select.querySelector('option[value="sonic-wave"]');waveOption.hidden=playMode!=='flight';waveOption.disabled=playMode!=='flight';
   if(!select.querySelector('option[value="sierra10"]')){const option=document.createElement('option');option.value=SIERRA10_COURSE_ID;option.textContent=getCourse(SIERRA10_COURSE_ID).name;select.append(option);}
@@ -471,7 +489,7 @@ function selectMode(next) {
 function selectCourse(id){
   const next=getCourse(id);
   if(playMode==='explore'&&isSupersonicCourse(next))return;
-  if(!stage||next.id===selectedCourse.id||['waiting','ready','running'].includes(phase))return;
+  if(!stage||next===selectedCourse||['waiting','ready','running'].includes(phase))return;
   const resume=Boolean(inputMode)&&phase!=='error';
   permissionAttempt++;halt();pwa.clearOrientation();
   selectedCourse=next;saveCourseChoice(courseStorage,next.id);
@@ -577,6 +595,7 @@ function run(mode,reason) {
   if (playMode === 'flight') { stage.resetDisplayRotation(); setThrottle(0.5); stage.launchFlight(); }
   if (mode === 'sensor' && craftReference && latestQuaternion) craftQuaternion.copy(compensationQuaternion(craftReference, latestQuaternion));
   else craftQuaternion.identity();
+  if(dailyMode())dailyLog.play(selectedCourse.dateKey);
   setPhase('running');
   activeFrameAt=performance.now();
   if(flowEnabled||sonicMode())previousFrame=activeFrameAt;
@@ -1140,7 +1159,7 @@ function frame(now) {
       feedback.event('clear');
       dialog({ title: '出口に到着しました', description: sonicMode()?sonicClearText(state.supersonic):playMode === 'flight' ? `${state.total}つの光を集めて飛行クリア。傾きとスロットルは操作しやすかったですか？` : `${state.total}つの光を集めて、探索クリア。傾きと回転は操作しやすかったですか？`, note: '楽な持ち方に戻してから、もう一度試せます。', action: 'もう一度遊ぶ' });
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'clear', flightSession.lastLegSnapshot()));
-      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(state.supersonic?.missedGates?{description:sonicClearText(state.supersonic)}:{})});
+      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)}:state.supersonic?.missedGates?{description:sonicClearText(state.supersonic)}:{})});
     }
     if (state.grounded && phase === 'running') {
       let description = '地面まで0mで接触しました。';
@@ -1184,7 +1203,7 @@ function courseCard(id){
   const bestSeconds=isSupersonicCourse(course)?sonicBests.best(supersonicBestKey(createSupersonicProfile(sonicPanel.getSettings(),course),course)):courseBests.best(course,playMode);
   return {id,name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
     createPreviewSVG:({width,height})=>createCoursePreviewSVG(course,{width,height,featured:true}),
-    ...(id===SIERRA10_COURSE_ID?{detail:`門A〜F→出口G · 約19.9km · 亜音速 · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
+    ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):id===SIERRA10_COURSE_ID?{detail:`門A〜F→出口G · 約19.9km · 亜音速 · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
 }
 function cancelFlowPending(fresh){
   permissionAttempt++;flowPermissionAwaiting=false;pendingCalibration=false;clearTimeout(waitingTimer);pwa.cancelEntry();halt();reference=null;
@@ -1197,7 +1216,7 @@ function setupStartFlow(){
   flowCoordinator=createStartFlowController({ui:flowUI,map:briefingUI,pwa,preferences:startPreferences,briefingPreferences,record:startRecord,
     read:()=>({phase,mode:playMode,camera:cameraMode,steering:flightSteering,input:inputMode,course:selectedCourse,state:stage?.getStatus()??{grounded:false},pauseReason:lastPauseReason,result:{newBest:phase==='complete'&&courseTime?.newBest===true}}),
     actions:{
-      courseCards:()=>(playMode==='flight'?PLAYABLE_COURSE_IDS:ORDINARY_COURSE_IDS).map(courseCard),
+      courseCards:()=>(refreshDailyCourse(),playMode==='flight'?PLAYABLE_COURSE_IDS:ORDINARY_COURSE_IDS).map(courseCard),
       prepareFresh:prepareFlowFresh,cancelPending:cancelFlowPending,
       selectCourse:id=>selectCourse(id),selectMode:mode=>{if(flowDev)selectMode(mode);},setCamera:value=>selectCamera(value),
       ready:()=>setPhase('ready'),launch:(mode,reason)=>run(mode,reason),unlock:()=>feedback.unlock(),
