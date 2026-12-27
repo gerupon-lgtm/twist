@@ -9,7 +9,8 @@ export function courseLineDistance(course,position){
  */
 export function rejoinPose(course,gateIndex,crashedAt=null){
   const r=course?.rejoin;if(!r||!(gateIndex>=0)||gateIndex>=r.gates.length)return null;
-  const start=(r.gates[gateIndex-1]??0)+(gateIndex?150:0);let s=gateIndex>=r.finalFrom?r.finalStart:Math.max((r.gates[gateIndex-1]??0)+150,r.gates[gateIndex]-REJOIN.leadMetres);
+  // Past the foot of the mountain every way back leads to the level straight before it, never onto the slope.
+  const start=gateIndex>r.finalFrom?r.finalStart:(r.gates[gateIndex-1]??0)+(gateIndex?150:0);let s=gateIndex>=r.finalFrom?r.finalStart:Math.max((r.gates[gateIndex-1]??0)+150,r.gates[gateIndex]-REJOIN.leadMetres);
   if(crashedAt){let at=null,best=Infinity;for(const p of r.line){if(p.s<start-400||p.s>r.gates[gateIndex]+400)continue;const d=(p.x-crashedAt.x)**2+(p.z-crashedAt.z)**2;if(d<best){best=d;at=p.s;}}if(at!==null)s=Math.max(start,Math.min(s,at-REJOIN.crashLeadMetres));}
   const goal=gateIndex===r.gates.length-1;if(goal)s=r.goalStart;
   const p=r.line.reduce((a,b)=>Math.abs(b.s-s)<Math.abs(a.s-s)?b:a);return {position:{x:p.x,y:goal?r.goalHeight:p.y+REJOIN.extraHeight,z:p.z},heading:Math.atan2(p.hx,-p.hz),s:p.s};

@@ -31,6 +31,8 @@ bends('D','E',[[.33,280],[.66,-280,true]]);
 add(by('E'),2800,WIDE,{gate:true,name:'E'});
 bends('E','F',[[.35,-320,true],[.62,320]]);
 add(by('F'),2800,WIDE,{gate:true,name:'F'});
+/** The climb is short, and a low target at the foot keeps the pilot down until the mountain fills the view. */
+export const SUMMIT_CLIMB=1400;const FOOT=SUMMIT_CLIMB+50,FOOT_HEIGHT=55;
 const S=by('S'),G=by('G'),back=unit(G,S),LOOP=5850,TURN_RADIUS=2350;
 // Two bends, then a long straight with the mountain ahead: the pilot sees the peak before the climb begins.
 {const x=S.x+back.x*LOOP,z=S.z+back.z*LOOP;
@@ -51,18 +53,19 @@ const line=[],marks=[];
   marks.push({...pose(length/2),s:distance+length/2,point:wanted[i]});
   let d=left;for(;d<=length;d+=STEP){const p=pose(d),keep=distance;distance+=d;put(p.x,p.z,p.hx,p.hz);distance=keep;}left=d-length;const p=pose(length);distance+=length;at={x:p.x,z:p.z};});
  const from=distance,start={...at},u=unit(start,end),along=q=>from+(q.x-start.x)*u.x+(q.z-start.z)*u.z;
- for(const [q,gate] of [[S,true],[G,true]])marks.push({x:q.x,z:q.z,hx:u.x,hz:u.z,s:along(q),point:{name:q.name,floor:q.floor,width:WIDE,gate}});
+ for(const q of [{x:S.x-u.x*FOOT,z:S.z-u.z*FOOT,name:'foot',floor:40},S,G])marks.push({x:q.x,z:q.z,hx:u.x,hz:u.z,s:along(q),point:{name:q.name,floor:q.floor,width:WIDE,gate:true}});
  straight(end);}
 export const SIERRA4_ROUTE=freeze(line.map(p=>({...p})));
 const smooth=t=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);},between=(a,b,t)=>a+(b-a)*t;
 const summit=marks.find(m=>m.point.name==='S'),goal=marks.at(-1);
 /** The land under the line: gentle between gates, then one climb to the summit and the drop behind it. */
-export const SUMMIT_CLIMB=1600;
 const anchors=[{s:0,floor:0,width:WIDE},...marks.slice(0,-2).map(m=>({s:m.s,floor:m.point.floor,width:m.point.width}))];
 function profileAt(s){
  if(s>=summit.s)return {floor:between(S.floor,G.floor,smooth((s-summit.s)/(goal.s-summit.s))),width:WIDE,peak:1-smooth((s-summit.s)/(goal.s-summit.s))};
  let i=anchors.findIndex(a=>a.s>s);if(i<0)i=anchors.length;const a=anchors[i-1],b=anchors[i]??a,t=smooth((s-a.s)/((b.s-a.s)||1)),climb=smooth((s-(summit.s-SUMMIT_CLIMB))/SUMMIT_CLIMB);
- return {floor:between(between(a.floor,b.floor,t),S.floor,climb),width:[between(a.width[0],b.width[0],t),between(a.width[1],b.width[1],t)],peak:climb};
+ // Steepest at the top, like a real peak: a straight pull from the foot to the summit target stays clear of the slope.
+ const run=Math.max(0,Math.min(1,(s-(summit.s-SUMMIT_CLIMB))/SUMMIT_CLIMB)),slope=run**1.8;
+ return {floor:between(between(a.floor,b.floor,t),S.floor,slope),width:[between(a.width[0],b.width[0],t),between(a.width[1],b.width[1],t)],peak:climb};
 }
 const track=line.map((p,index)=>({...p,...profileAt(p.s),index}));
 const BUCKET=1000,REACH=3000,buckets=new Map();
@@ -103,19 +106,19 @@ export function sierra4HeightAt(x,z){
 /** Smooth height of the line itself, for the height help. */
 export function sierra4GuideAt(x,z){const b=blend(x,z);return b&&b.distance<1500?b.floor+FLIGHT_HEIGHT:null;}
 /** 0 in the valley, 1 from just before the mountain on: where a firm pull may go beyond the ordinary 5 degrees. */
-const STEEP_FROM=2900,STEEP_FULL=2300;
+const STEEP_FROM=FOOT+250,STEEP_FULL=FOOT;
 export function sierra4SteepAt(x,z){const rx=x-S.x,rz=z-S.z,before=rx*back.x+rz*back.z,side=Math.abs(rx*back.z-rz*back.x);return side>1500?0:smooth((STEEP_FROM-before)/(STEEP_FROM-STEEP_FULL));}
 /** The point of the line this far ahead of the nearest place, while still in the valley. */
 export function sierra4AimAt(x,z,ahead){let best=810000,index=-1;const bx=Math.floor(x/BUCKET),bz=Math.floor(z/BUCKET);
  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const list=buckets.get((bx+i)*4096+bz+j);if(list)for(const p of list){const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;index=p.index;}}}
  return index<0?null:track[Math.min(track.length-1,index+Math.round(ahead/50))];}
-export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-3',streamed:true,landmark:Object.freeze({x:S.x,z:S.z,radius:3000,base:62,top:130,snow:225,view:16000}),grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
+export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-4',streamed:true,landmark:Object.freeze({x:S.x,z:S.z,radius:3000,base:62,top:130,snow:225,view:16000}),grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
 const point=(x,y,z)=>({x,y,z}),passes=marks.filter(m=>m.point.gate),plain=new Set(['A','B','C','D','E','F']);
 let extra=0;
 const gates=passes.map((m,index)=>{const last=index===passes.length-1,normal=point(-m.hx,0,-m.hz),l=Math.hypot(m.hx,m.hz);normal.x/=l;normal.z/=l;
  const name=m.point.name??`${++extra}`,floor=profileAt(m.s).floor;
- return {id:`sierra4-${last?'exit':name==='S'?'summit':plain.has(name)?name:'pass-'+name}`,index,number:index+1,pointName:last?'G':name==='S'?'山頂':plain.has(name)?name:String(index+1),kind:last?'exit':'gate',
-  center:point(m.x,floor+(last?95:FLIGHT_HEIGHT),m.z),radius:last?85:name==='S'?60:50,normal,right:point(normal.z,0,-normal.x),up:point(0,1,0)};});
+ return {id:`sierra4-${last?'exit':name==='S'?'summit':name==='foot'?'foot':plain.has(name)?name:'pass-'+name}`,index,number:index+1,pointName:last?'G':name==='S'?'山頂':name==='foot'?'ふもと':plain.has(name)?name:String(index+1),kind:last?'exit':'gate',
+  center:point(m.x,floor+(last?95:name==='foot'?FOOT_HEIGHT:FLIGHT_HEIGHT),m.z),radius:last?85:name==='S'?60:name==='foot'?45:50,normal,right:point(normal.z,0,-normal.x),up:point(0,1,0)};});
 const head=line[0],goalGate=gates.at(-1).center;
 export const SIERRA4_FLIGHT_PROFILE=freeze({id:'sierra4-canyon-v1',startSpeed:300,maxSpeed:510,maxAltitude:3000,
  // Full dry thrust settles near Mach 1; afterburner is for the straights, up to Mach 1.5.
@@ -131,7 +134,7 @@ export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',ca
  /** The bending line for maps; gate entries carry their order. */
  previewLine:[...line.filter((p,i)=>i%8===0&&p.s<goal.s-200).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,s:p.s})),...passes.map((m,i)=>({...gates[i].center,s:m.s,gate:i}))].sort((a,b)=>a.s-b.s),
  /** Where a lost pilot may be put back: the line itself, and for the mountain the straight after the last bend. */
- rejoin:{line:line.filter(p=>p.s<=goal.s).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,hx:p.hx,hz:p.hz,s:p.s})),gates:passes.map(m=>m.s),finalFrom:gates.length-2,finalStart:summit.s-(LOOP-arc(corners.length-1).tangent)+50,
+ rejoin:{line:line.filter(p=>p.s<=goal.s).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,hx:p.hx,hz:p.hz,s:p.s})),gates:passes.map(m=>m.s),finalFrom:gates.length-3,finalStart:summit.s-(LOOP-arc(corners.length-1).tangent)+50,
   // Behind the summit the way on starts over the top, already at its height, for another dive at the target.
   goalStart:summit.s-500,goalHeight:gates.at(-2).center.y+110},
  routeLength:goal.s,routeMarks:line.filter((_,i)=>i%14===7&&line[i].s<summit.s-800).map(p=>{const w=profileAt(p.s).width[0];return {x:p.x,z:p.z,right:{x:-p.hz,z:p.hx},offset:w+45};}),

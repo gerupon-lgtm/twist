@@ -92,7 +92,8 @@ export function fitBriefingMap(model,{width,height,padding=36,thumbnail=false,ob
  */
 export function crowdedMarks(map,{radius=18}={}){
   const points=[...map.targets,map.exit],crowded=points.some((a,i)=>points.some((b,j)=>j>i&&Math.hypot(a.x-b.x,a.y-b.y)<radius*(points.length>9?1.7:1.2)));if(!crowded)return null;
-  const many=map.targets.length>8,named=t=>!many||t.pointName&&t.pointName!==String(t.number),marks=map.targets.map(t=>({id:t.id,x:t.x,y:t.y,radius:named(t)?6:4.4}));
+  // The foot of the mountain is drawn but not named: its name would cover the summit and the exit beside it.
+  const many=map.targets.length>8,named=t=>!many||t.pointName&&t.pointName!==String(t.number)&&t.pointName!=='ふもと',marks=map.targets.map(t=>({id:t.id,x:t.x,y:t.y,radius:named(t)?6:4.4}));
   const exit={x:map.exit.x,y:map.exit.y,half:6.5},boxes=[...marks.map(m=>({x:m.x,y:m.y,w:m.radius*2+2,h:m.radius*2+2})),{x:exit.x,y:exit.y,w:15,h:15},{x:map.start.x,y:map.start.y,w:12,h:14}];
   const hit=(a,b)=>Math.abs(a.x-b.x)*2<a.w+b.w&&Math.abs(a.y-b.y)*2<a.h+b.h,labels=new Map();
   const place=(id,text,at,gap,size)=>{
