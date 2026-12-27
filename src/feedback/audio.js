@@ -3,6 +3,7 @@ import {validSonicTransition} from './supersonic-model.js';
 import {COUNTDOWN_AUDIO,validCountdownSession,validCountdownCue} from './countdown-audio.js';
 import {BRIEFING_AUDIO,briefingCue} from './briefing-audio.js';
 import {createButtonSound} from './button-sound.js';
+import {createPullUpVoice} from './pull-up-voice.js';
 
 /** Silent button preparation is allowed; audible resume requires a user action. */
 export function createGameAudio(){
@@ -25,6 +26,7 @@ export function createGameAudio(){
     if(!context||context.state==='closed')context=new Audio();
     return context;
   }
+  const pullUp=createPullUpVoice();
   const cancelledMusicTags=new Set();
   const post=m=>node?.port.postMessage(m);
   async function unlock(){
@@ -36,6 +38,7 @@ export function createGameAudio(){
       if(!pending)pending=(async()=>{
         await context.resume();
         if(disposed)return;
+        void pullUp.prepare(context);
         if(!node){
           await context.audioWorklet.addModule(workletUrl);
           if(disposed)return;
@@ -223,8 +226,10 @@ export function createGameAudio(){
       }
     },
     start(){cancelBriefing(undefined,'flight');wanted=true;if(context)context.resume().catch(()=>{});if(lastState)post(lastState);},
-    update(model,settings,phase,navigation=null){lastState={type:'state',model,settings,phase,navigation};if(wanted)post(lastState);},
+    update(model,settings,phase,navigation=null){lastState={type:'state',model,settings,phase,navigation};if(wanted)post(lastState);
+      pullUp.update(context,wanted&&model.cue==='ground',settings);},
     event(kind,settings){
+      if(kind==='crash'||kind==='clear')pullUp.silence();
       if(!node||!settings.sound||!settings.sfx)return;
       const token=generation;
       const deliver=()=>{if(token===generation){lastEvent=kind;post({type:'event',kind,settings});}};
@@ -241,9 +246,9 @@ export function createGameAudio(){
       if(!node||!wanted||context?.state!=='running'||!settings.sound||!settings.sfx||!validSonicTransition(event))return false;
       post({type:'sonic',event:{...event},settings});return true;
     },
-    stop(){generation++;musicSession++;musicPending=[];wanted=false;cancelBriefing(undefined,'stop');cancelCountdown();varioActive=false;speedSound=null;lastState=null;clearTimeout(eventTimer);post({type:'stop',session:musicSession});if(idle())context?.suspend().catch(()=>{});},
+    stop(){generation++;musicSession++;musicPending=[];wanted=false;pullUp.silence();cancelBriefing(undefined,'stop');cancelCountdown();varioActive=false;speedSound=null;lastState=null;clearTimeout(eventTimer);post({type:'stop',session:musicSession});if(idle())context?.suspend().catch(()=>{});},
     snapshot:()=>({status,load,maxLoad,peak,musicActive,varioActive,lastEvent,contextState:context?.state||'none',workletReady:Boolean(node),musicSchedule:musicSchedule?{...musicSchedule}:null,
-      buttons:buttons.snapshot(),speedSound:speedSound?{...speedSound}:null,
+      pullUp:pullUp.snapshot(),buttons:buttons.snapshot(),speedSound:speedSound?{...speedSound}:null,
       afterburner:{requested:lastState?.model?.afterburner?{...lastState.model.afterburner}:null,acknowledged:afterburnerAcknowledged?{...afterburnerAcknowledged}:null},
       passby:passbyAcknowledged?{...passbyAcknowledged}:null,
       sonic:sonicAcknowledged?{...sonicAcknowledged}:null,fm:fmAcknowledged?structuredClone(fmAcknowledged):null,musicSession,
@@ -251,6 +256,6 @@ export function createGameAudio(){
       briefing:{session:briefingSession?.id??null,needsFuture:briefingSession?.needsFuture??false,sounding:briefingSession?.sounding??false,acknowledged:briefingAcknowledged?structuredClone(briefingAcknowledged):null},
       navigation:{requested:lastState?.navigation?{...lastState.navigation}:null,acknowledged:navigationAcknowledged?{...navigationAcknowledged}:null}}),
     resetMetrics(){load=0;maxLoad=0;peak=0;post({type:'resetMetrics'});},
-    dispose(){buttons.cancel();disposed=true;generation++;wanted=false;cancelBriefing(undefined,'disposed');cancelCountdown();musicPending=[];clearInterval(poll);clearTimeout(eventTimer);node?.disconnect();node=null;return context?.close().catch(()=>{})??Promise.resolve();},
+    dispose(){buttons.cancel();pullUp.silence();disposed=true;generation++;wanted=false;cancelBriefing(undefined,'disposed');cancelCountdown();musicPending=[];clearInterval(poll);clearTimeout(eventTimer);node?.disconnect();node=null;return context?.close().catch(()=>{})??Promise.resolve();},
   };
 }

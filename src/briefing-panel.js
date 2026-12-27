@@ -1,6 +1,6 @@
 import './briefing.css';
 import {APP_VERSION} from './version.js';
-import {BRIEFING_DRAW_SECONDS,briefingProgress,createBriefingModel,fitBriefingMap,briefingGridPath} from './briefing-model.js';
+import {BRIEFING_DRAW_SECONDS,briefingProgress,createBriefingModel,crowdedMarks,fitBriefingMap,briefingGridPath} from './briefing-model.js';
 
 const NS='http://www.w3.org/2000/svg';
 let briefingObservationSession=0;
@@ -101,31 +101,34 @@ export function createBriefingPanel({root=document.getElementById('app'),onClose
     const quietRoute=svgNode('path',{d:map.path,class:'briefing-route-base'});
     routeLine=svgNode('path',{d:map.path,class:'briefing-route',pathLength:1,'stroke-dasharray':'1 1','stroke-dashoffset':1});
     mapElement.append(quietRoute,routeLine);
-    const tracePoints=map.route.map(item=>({id:item.id,x:item.x,y:item.y,distance:0}));
+    const crowd=crowdedMarks(map),tracePoints=map.trace.map(item=>({id:item.id,x:item.x,y:item.y,distance:0}));
     for(let index=1;index<tracePoints.length;index++)tracePoints[index].distance=tracePoints[index-1].distance+Math.hypot(tracePoints[index].x-tracePoints[index-1].x,tracePoints[index].y-tracePoints[index-1].y);
     routeTrace={points:tracePoints,length:tracePoints.at(-1)?.distance??0};
     // Uniform projection preserves these fractions on resize. Reuse the same
     // readonly array, rather than rebuilding an audio queue every frame.
     if(!active.signalPoints)active.signalPoints=Object.freeze(map.route.map((item,index)=>Object.freeze({
-      id:item.id,kind:item.kind,number:item.number,progress:routeTrace.length>0?tracePoints[index].distance/routeTrace.length:index===map.route.length-1?1:0,
+      id:item.id,kind:item.kind,number:item.number,progress:routeTrace.length>0?tracePoints.find(point=>point.id===item.id).distance/routeTrace.length:index===map.route.length-1?1:0,
     })));
     for(const landmark of map.landmarks){
       const symbol=landmark.kind==='point-flag'?landmark.label:landmark.kind==='tower'?'△':landmark.kind==='square'?'□':landmark.kind==='diamond'?'◇':landmark.kind==='arch'?'∩':'△';
       mapElement.append(svgNode('text',{x:landmark.x,y:landmark.y+4,class:'briefing-landmark','text-anchor':'middle','data-landmark':landmark.id},symbol));
     }
     const start=svgNode('g',{transform:`translate(${map.start.x} ${map.start.y})`,'data-map-point':'start',class:'briefing-start'});
-    start.append(svgNode('path',{d:'M0 -8L5.5 6L0 3L-5.5 6Z',transform:`rotate(${Math.atan2(-.22,.72)*180/Math.PI})`}),svgNode('text',{x:0,y:22,'text-anchor':'middle'},'START'));mapElement.append(start);
+    start.append(svgNode('path',{d:'M0 -8L5.5 6L0 3L-5.5 6Z',transform:`rotate(${Math.atan2(-.22,.72)*180/Math.PI})`}),...(crowd?[]:[svgNode('text',{x:0,y:22,'text-anchor':'middle'},'START')]));mapElement.append(start);
     gateNodes=[];
     const labels=svgNode('g',{class:'briefing-target-labels'});
     for(const target of map.targets){
       const group=svgNode('g',{transform:`translate(${target.x} ${target.y})`,class:'briefing-target','data-map-point':target.id,'data-collected':target.completed});
-      group.append(svgNode('circle',{r:18}));mapElement.append(group);
+      const small=crowd?.marks.find(mark=>mark.id===target.id),beside=crowd?.labels.get(target.id);
+      group.append(svgNode('circle',{r:small?.radius??18}));mapElement.append(group);
       const label=svgNode('g',{transform:`translate(${target.x} ${target.y})`,class:'briefing-target-label','data-collected':target.completed});
-      label.append(svgNode('text',{'text-anchor':'middle',y:5.5},String(target.pointName??target.number)));labels.append(label);
+      if(!crowd)label.append(svgNode('text',{'text-anchor':'middle',y:5.5},String(target.pointName??target.number)));
+      else if(beside)label.append(svgNode('text',{'text-anchor':'middle',x:beside.x-target.x,y:beside.y-target.y,style:`font-size:${beside.size}px`},beside.text));labels.append(label);
       gateNodes.push({node:group,label,progress:active.signalPoints.find(point=>point.id===target.id).progress});
     }
     const exit=svgNode('g',{transform:`translate(${map.exit.x} ${map.exit.y})`,class:'briefing-exit','data-map-point':'exit','data-collected':map.exit.completed});
-    exit.append(svgNode('path',{d:'M-16 -16H16V16H-16Z'}),svgNode('text',{x:0,y:-24,'text-anchor':'middle'},active.model.exit.pointName?`EXIT · ${active.model.exit.pointName}`:'EXIT'));mapElement.append(exit);
+    exit.append(svgNode('path',{d:crowd?'M-7 -7H7V7H-7Z':'M-16 -16H16V16H-16Z'}),...(crowd?[]:[svgNode('text',{x:0,y:-24,'text-anchor':'middle'},active.model.exit.pointName?`EXIT · ${active.model.exit.pointName}`:'EXIT')]));mapElement.append(exit);
+    for(const [id,point] of [['start',map.start],['exit',map.exit]]){const l=crowd?.labels.get(id);if(l)(id==='start'?start:exit).append(svgNode('text',{x:l.x-point.x,y:l.y-point.y,'text-anchor':'middle'},l.text));}
     mapElement.append(labels);
     if(map.current){
       const ahead=map.project({...map.current.position,x:map.current.position.x+Math.sin(map.current.heading),z:map.current.position.z-Math.cos(map.current.heading)});

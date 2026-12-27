@@ -1,3 +1,4 @@
+import {validTargetTotal} from './target-limits.js';
 const finitePoint=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 export function closestSegmentDistance(a,b,p){
@@ -9,7 +10,7 @@ export function closestSegmentDistance(a,b,p){
 /** Observations only. A swept closest approach never changes collection. */
 export function createApproachRecords(count=3){
   let total=count,rows=[],previous=null,finished=false;
-  const reset=n=>{total=Number.isInteger(n)&&n>=3&&n<=8?n:3;rows=Array.from({length:total+1},()=>({closestDistance:null,nearMisses:0,nearMissRadius:15,visiting:false}));previous=null;finished=false;};reset(total);
+  const reset=n=>{total=validTargetTotal(n)?n:3;rows=Array.from({length:total+1},()=>({closestDistance:null,nearMisses:0,nearMissRadius:15,visiting:false}));previous=null;finished=false;};reset(total);
   function observe(index,a,b,target,acquired){
     const row=rows[index];if(!row||!finitePoint(target))return;
     const nearest=closestSegmentDistance(a,b,target);if(nearest===null)return;

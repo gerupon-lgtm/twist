@@ -6,6 +6,7 @@ import {createGuidanceAlignmentFeedback} from './guidance-alignment-feedback.js'
 import {createGuidanceProjection,placeGuidanceCenter,guidanceDirectionAllowed,guidanceSafeDirections,clampGuidanceDirection} from './guidance-layout.js';
 import {advanceGuidanceTurn} from './guidance-stability.js';
 import {normalizeHudLanguage,hudText,hudTargetLabel,hudHeightDelta} from './hud-text.js';
+import {validTargetTotal} from './target-limits.js';
 import {readSharedFlightHud} from './shared-flight-hud.js';
 
 const DEG=180/Math.PI;
@@ -18,7 +19,7 @@ const transform=(element,x,y,rotation=0)=>element?.setAttribute('transform',`tra
 const vector=v=>v&&[v.x,v.y,v.z].every(Number.isFinite)?new Vector3(v.x,v.y,v.z):null;
 const plain=v=>({x:v.x,y:v.y,z:v.z});
 const wrap=degrees=>((degrees+180)%360+360)%360-180;
-const validTotal=n=>Number.isInteger(n)&&n>=3&&n<=8;
+const validTotal=validTargetTotal;
 const validCount=(n,total)=>Number.isInteger(n)&&n>=0&&n<=total;
 const rect=element=>element&&!element.hasAttribute('hidden')&&element.getClientRects().length?element.getBoundingClientRect():null;
 const box=(point,width,height)=>({left:point.x-width/2,right:point.x+width/2,top:point.y-height/2,bottom:point.y+height/2});
@@ -79,8 +80,13 @@ function clearEdgePoint(edge,width,height,obstacles){
   }
   if(vertical)candidates.push({...edge,y:margin},{...edge,y:height-margin});
   if(horizontal)candidates.push({...edge,x:margin},{...edge,x:width-margin});
-  return candidates.filter(point=>!obstacles.some(obstacle=>overlaps(box(point,footprint,footprint),obstacle)))
+  const free=list=>list.filter(point=>!obstacles.some(obstacle=>overlaps(box(point,footprint,footprint),obstacle)))
     .sort((a,b)=>Math.hypot(a.x-edge.x,a.y-edge.y)-Math.hypot(b.x-edge.x,b.y-edge.y))[0]??null;
+  const along=free(candidates);if(along)return along;
+  // The whole edge can be covered, as the bottom is by the controls. Move inward beside what covers it, keeping the bearing.
+  const within=(value,limit)=>Math.max(margin,Math.min(limit-margin,value));
+  const xs=[edge.x,...obstacles.flatMap(o=>[o.left-half,o.right+half])].map(x=>within(x,width)),ys=[edge.y,...obstacles.flatMap(o=>[o.top-half,o.bottom+half])].map(y=>within(y,height));
+  return free(xs.flatMap(x=>ys.map(y=>({...edge,x,y}))));
 }
 function safeBounds(width,height){
   const style=getComputedStyle(document.documentElement);
@@ -290,11 +296,14 @@ export function updateGuidancePanel(state,{phase='running',camera='overlay',sett
   show($('guidance-target-point'),flags.edgeGuidance&&targetVisible);
   transform($('guidance-target-point'),target.x??0,target.y??0);
   show($('guidance-target-diamond'),count!==total);show($('guidance-exit-gate'),count===total);
-  const rawEdge=flags.edgeGuidance&&!target.inViewport?trueScreenEdge(target.local,width,height,18):null;
+  // A target behind an instrument or the controls is as lost to the pilot as one off screen.
+  const covered=target.inViewport&&obstacles.some(obstacle=>overlaps(box(target,16,16),obstacle));
+  const rawEdge=!flags.edgeGuidance?null:covered?{x:target.x,y:target.y,rotation:0,behind:false}:target.inViewport?null:trueScreenEdge(target.local,width,height,18);
   // A screen-edge cue may slide along that same edge around a HUD card. Keep
   // its true bearing/rotation and the measured FPM unchanged.
   const edge=clearEdgePoint(rawEdge,width,height,[...obstacles,
     ...(directorPoint?[box(directorPoint,68,68)]:[]),...(flightPoint?[box(flightPoint,50,50)]:[])]);
+  if(edge&&covered)edge.rotation=(Math.atan2(target.x-edge.x,edge.y-target.y)*DEG+360)%360;
   const edgeArrow=$('guidance-edge-arrow');show(edgeArrow,Boolean(edge));show($('guidance-edge-label'),false);
   if(edge){
     result.edge={...edge};transform(edgeArrow,edge.x,edge.y,edge.rotation);

@@ -1,3 +1,4 @@
+import {MAX_ROUTE_TARGETS} from '../target-limits.js';
 // Short preflight map cues. No music, haptics, storage or flight clock.
 // The owner supplies readiness and cancellation; the view supplies visible time.
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
@@ -13,7 +14,7 @@ const complete=freeze({kind:'complete',durationMs:330,notes:[
 /** Original short SFX motifs, separate from the sixteen-track music catalog. */
 export function briefingCue(kind,index=0,total=1){
   if(kind==='opening')return opening;if(kind==='complete')return complete;
-  if(kind!=='point'||!Number.isInteger(index)||!Number.isInteger(total)||total<1||total>8||index<0||index>=total)return null;
+  if(kind!=='point'||!Number.isInteger(index)||!Number.isInteger(total)||total<1||total>MAX_ROUTE_TARGETS||index<0||index>=total)return null;
   const midi=72+Math.round(total===1?0:index*12/(total-1));
   return freeze({kind:'point',index,total,durationMs:70,notes:[note(2,midi,0,70,8)]});
 }

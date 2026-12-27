@@ -112,6 +112,8 @@ export const SIERRA4_FLIGHT_PROFILE=freeze({id:'sierra4-canyon-v1',startSpeed:30
 export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',category:'geographic-estimate',name:'シエラ縦断（1/4・試作）',choiceLabel:'シエラ縦断（1/4）',choiceDetail:'狭い谷と山越え',targetCount:gates.length-1,
  start:point(head.x,FLIGHT_HEIGHT,head.z),startHeading:Math.atan2(head.hx,-head.hz),gates,lights:gates.slice(0,-1).map(g=>({...g.center})),exit:{...goalGate},pointNames:gates.map(g=>g.pointName),
  sourcePoints:source.map(p=>({...p})),coordinateTransform:{id:'sierra4-equirectangular-v1',horizontalDivisor:DIVISOR,verticalDivisor:DIVISOR,heightDatum:DATUM,gateHeightOffset:FLIGHT_HEIGHT,center:centre},
+ /** The bending line for maps; gate entries carry their order. */
+ previewLine:[...line.filter((p,i)=>i%8===0&&p.s<goal.s-200).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,s:p.s})),...passes.map((m,i)=>({...gates[i].center,s:m.s,gate:i}))].sort((a,b)=>a.s-b.s),
  routeLength:goal.s,routeMarks:line.filter((_,i)=>i%14===7&&line[i].s<summit.s-800).map(p=>{const w=profileAt(p.s).width[0];return {x:p.x,z:p.z,right:{x:-p.hz,z:p.hx},offset:w+45};}),
  flightProfile:SIERRA4_FLIGHT_PROFILE,surface:SIERRA4_SURFACE,
  arena:{id:'sierra4',halfExtent:24000,width:48000,depth:48000,seaLevel:0,maxAltitude:3000,minHeight:0,maxHeight:3000,bounds:{minX:-24000,maxX:24000,minZ:-24000,maxZ:24000},landmarks:[]},

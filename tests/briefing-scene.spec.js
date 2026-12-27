@@ -25,7 +25,7 @@ for(const size of [{width:360,height:640},{width:390,height:844},{width:844,heig
   await page.locator(`#start-flow-course-cards [data-course-id="${id}"]`).click();const preview=page.locator('#start-flow-course-preview');
   await expect(preview).toHaveAttribute('data-preview-mode','factory');await expect(preview.locator('svg')).toHaveAttribute('data-map-view','oblique');
   await expect(preview.locator('[data-aircraft],.briefing-aircraft,.briefing-trace-tip')).toHaveCount(0);
-  await expect(preview.locator('.briefing-preview-number')).toHaveCount(getCourse(id).lights.length);await expect(preview.locator('.briefing-height-stem')).toHaveCount(getCourse(id).lights.length+2);await fit(page);
+  await expect(preview.locator('.briefing-preview-number')).toHaveCount(id==='sierra4'?7:getCourse(id).lights.length);await expect(preview.locator('.briefing-height-stem')).toHaveCount(getCourse(id).lights.length+2);await fit(page);
   await page.screenshot({path:`.cache/v${version}-selection-${id}-${size.width}x${size.height}.png`});
   await page.locator('#start-flow-course-start').click();await expect(page.locator('#briefing-panel')).toHaveAttribute('data-map-view','oblique');await fit(page);
   await expect(page.locator('.briefing-aircraft')).toHaveAttribute('visibility','visible');await page.clock.runFor(1800);

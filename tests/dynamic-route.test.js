@@ -30,9 +30,9 @@ test('changing course count resets all clocks; no-argument reset keeps the curre
   assert.deepEqual(timing.exitSnapshot(),{opened:false,firstVisibleSeconds:null});
   timing.advance(1,{total:8,collected:1});timing.reset();assert.equal(timing.snapshot().length,9);
   timing.reset('8');assert.equal(timing.snapshot().length,9);
-  timing.reset(9);assert.equal(timing.snapshot().length,9);
+  timing.reset(33);assert.equal(timing.snapshot().length,9);
   timing.reset(3);assert.equal(timing.snapshot().length,4);assert.equal(timing.snapshot().at(-1).label,'光3→出口');
-  for(const value of [0,2,9,1.5,NaN,Infinity,'8',null,{}]){
+  for(const value of [0,2,33,1.5,NaN,Infinity,'8',null,{}]){
     assert.equal(createRouteTiming(value).snapshot().length,4);
     timing.reset(value);assert.equal(timing.snapshot().length,4);
   }

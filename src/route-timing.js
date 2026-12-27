@@ -1,4 +1,4 @@
-const validTotal=count=>Number.isInteger(count)&&count>=3&&count<=8;
+import {validTargetTotal as validTotal} from './target-limits.js';
 const routeSegments=count=>Array.from({length:count+1},(_,index)=>({
   id:index===0?'start-light1':index===count?`light${count}-exit`:`light${index}-light${index+1}`,
   label:index===0?'開始→光1':index===count?`光${count}→出口`:`光${index}→光${index+1}`,

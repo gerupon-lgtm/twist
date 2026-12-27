@@ -148,7 +148,7 @@ test('guidance uses the configured shared turn strength and rejects invalid tota
   updateGuidancePanel(base,{phase:'paused'});
   const strong=updateGuidancePanel(base,{now:100,dt:0,settings:{turnGravity:9.8}});
   assert.ok(Math.abs(weak.turnRadius/strong.turnRadius-9.8/3)<1e-9);
-  assert.equal(updateGuidancePanel({...base,total:9},{now:200,dt:.1}),null);
+  assert.equal(updateGuidancePanel({...base,total:33},{now:200,dt:.1}),null);
   assert.equal(elements.get('guidance-panel').hasAttribute('hidden'),true);
 });
 test('English is default for target/next notice/reasons and Japanese switches back without mutating state',()=>{

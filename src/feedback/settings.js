@@ -7,6 +7,7 @@ export const FEEDBACK_FIELDS = Object.freeze({
   sfx: { label: '効果音', initial: true },
   speedSound: {label:'速度・加速のSE',initial:true},
   vario: { label: '上昇・下降の音（バリオ）', initial: true },
+  pullUpVoice: { label: '地面接近の声（Pull up!）', initial: true },
   bgm: { label: 'BGM', initial: true },
   bgmVolume: { label: 'BGMの音量', initial: 50, min: 0, max: 100, step: 1, unit: '%' },
   musicEngine: {label:'BGMの音色',initial:'scc',options:{scc:'SCC',fm:'FM（ドラム以外）'}},

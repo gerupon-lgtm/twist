@@ -60,7 +60,7 @@ export function flightFeedback(state={},settings={}) {
   const vibration=scaledPattern(vibrationPattern,clamp(settings.vibrationScale??1,0,2));
   const model={ cue, pattern:vibration, soundPattern:pattern, cycle:vibrationPattern.reduce((a,b)=>a+b,0),
     angleOfAttack:angle,power,speed,engineHz:55+power*120,wind:speed/45,
-    vario:varioCue(state.verticalSpeed,settings.vario!==false&&state.mode==='flight'),afterburner };
+    ...(cue==='ground'&&settings.pullUpVoice!==false?{spoken:true}:{}),vario:varioCue(state.verticalSpeed,settings.vario!==false&&state.mode==='flight'),afterburner };
   if(settings.speedSound===true&&state.mode==='flight')model.speedSound={reference:state.supersonic?(state.supersonic.presentationReferenceSpeed??680):45};
   return state.supersonic?supersonicFeedback(state,model,settings):model;
 }
@@ -100,7 +100,7 @@ export function sfxRegisters(model,event=null,eventMs=0,pulse=false,regs=new Uin
     regs[6]=windNoise;
   }
   if(!eventActive&&(model.cue==='stall'||model.cue==='ground'||model.cue==='buffet')&&pulse) {
-    mixer=voice(regs,1,model.cue==='buffet'?0:model.cue==='ground'?880:180,model.cue==='buffet'?6:10,model.cue==='buffet',mixer);
+    mixer=voice(regs,1,model.cue==='buffet'?0:model.cue==='ground'?880:180,model.cue==='buffet'?6:model.spoken?5:10,model.cue==='buffet',mixer);
     if(model.cue==='buffet')regs[6]=22;
   }
   if(eventActive) {

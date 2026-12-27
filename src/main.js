@@ -900,7 +900,7 @@ function meter(axis, limit) {
 let lastHudAt = 0;
 let lastHudPhase = null;
 function updateGroundProximity(state, language='en') {
-  const proximity = getGroundProximity({ altitude: state.groundClearance, verticalSpeed: state.groundApproachSpeed??state.verticalSpeed, grounded: state.grounded });
+  const proximity = getGroundProximity({ altitude: state.groundClearance, verticalSpeed: state.verticalSpeed, grounded: state.grounded, ...(state.terrainSeconds!==undefined?{terrainSeconds:state.terrainSeconds}:{}) });
   const flight = playMode === 'flight';
   const level = flight ? proximity.level : 'clear';
   $('ground-proximity').dataset.level = level;

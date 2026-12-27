@@ -50,7 +50,7 @@ export function createInstrumentHud(){
   const altStep=sonic?(alt>=1000?100:20):5,altBase=Math.round(alt/altStep)*altStep,display=n=>sonic?formatSupersonicAltitude(n):String(n);
   for(const r of altitude){text(r.label,hudText(language,'altitude'));text(r.unit,'m');text(r.value,altText);text(r.upper,display(altBase+altStep));text(r.lower,display(Math.max(0,altBase-altStep)));r.node.setAttribute('aria-label',`ALT ${Number.isFinite(alt)?alt.toFixed(1):'—'} m`);r.band.hidden=!heightGuide;if(heightGuide){const band=r.band.querySelector('rect');band.setAttribute('y',heightGuide.scale.upperY);band.setAttribute('height',Math.max(1,heightGuide.scale.lowerY-heightGuide.scale.upperY));}}
   const v=Number.isFinite(state.verticalSpeed)?state.verticalSpeed:0;
-  const proximity=getGroundProximity({altitude:state.groundClearance,verticalSpeed:v,grounded:state.grounded});for(const r of altitude)r.node.dataset.groundLevel=proximity.level;
+  const proximity=getGroundProximity({altitude:state.groundClearance,verticalSpeed:v,grounded:state.grounded,...(state.terrainSeconds!==undefined?{terrainSeconds:state.terrainSeconds}:{})});for(const r of altitude)r.node.dataset.groundLevel=proximity.level;
   for(const r of vario){text(r.label,`${v>.1?'↑':v<-.1?'↓':'↔'} ${language==='ja'?'昇降':'V/S'}`);text(r.value,`${v>=0?'+':''}${v.toFixed(1)}`);r.node.dataset.direction=v>.1?'up':v<-.1?'down':'level';r.node.setAttribute('aria-label',`V/S ${v.toFixed(1)} m/s`);}
   mach.hidden=!sonic;slots.mach.hidden=!sonic&&layout==='b';slots.vario.hidden=!flight;
   const safe=viewportInsets(),nav=document.querySelector('.navigation').getBoundingClientRect();
