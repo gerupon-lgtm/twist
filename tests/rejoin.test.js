@@ -13,9 +13,17 @@ for(const mode of ['assist','expert'])test(`coming back works from every gate ($
 test('time is charged once per return, together with misses, and the attempt goes on',()=>{const p=profile('assist');let s=createSupersonicState(p,course,{attemptId:7});s={...fly(p,s,{seconds:20}).s,missedGates:2};const before=s;
   s=rejoinSupersonic(s,p,course);assert.equal(s.penaltySeconds,2*5+10);assert.equal(s.attemptId,7);assert.equal(s.simulationSeconds,before.simulationSeconds);assert.equal(s.activeGateIndex,before.activeGateIndex);assert.equal(s.afterburner.fuel,before.afterburner.fuel);assert.equal(before.rejoins,undefined);
   s=rejoinSupersonic(s,p,course);assert.equal(s.penaltySeconds,30);const row=s.gateResults[s.activeGateIndex];row.passedAtSeconds=30;assert.equal(ghostSplits(s)[s.activeGateIndex],30+2*REJOIN.penaltySeconds);
-  assert.equal(rejoinSupersonic({...s,grounded:true},p,course).rejoins,2);});
+  assert.equal(rejoinSupersonic({...s,complete:true},p,course).rejoins,2);});
 test('good flights are never offered a return, a lost one soon is',()=>{for(const o of [{throttle:.5},{throttle:1}]){const p=profile('assist'),{s,offered}=fly(p,createSupersonicState(p,course),{...o,offer:createRejoinOffer()});assert.equal(s.complete,true);assert.equal(offered,0);}
   const offer=createRejoinOffer(),far={activeGateIndex:12,position:{x:9000,y:900,z:-26000}};let t=0;while(!offer.update(.1,far,course)&&t<5)t+=.1;assert.ok(t<2);
   const near=rejoinPose(course,12).position;offer.update(.1,{...far,position:near},course);assert.equal(offer.update(.1,{...far,position:{...near,x:near.x-30}},course),false);});
 test('Sandy Point stands alone: the land around it stays well below the peak',()=>{const g=course.gates[12].center,top=sierra4HeightAt(g.x,g.z);assert.ok(top>325);
   for(const radius of [1200,2000,3000])for(let a=0;a<360;a+=10){const h=sierra4HeightAt(g.x+radius*Math.cos(a*Math.PI/180),g.z+radius*Math.sin(a*Math.PI/180));assert.ok(h<top-100,`${radius}m ${a}deg ${h}`);}});
+const crash=(p,i,at)=>{const s={...createSupersonicState(p,course),activeGateIndex:i,collected:Math.min(i,13)};s.gateResults.slice(0,i).forEach(r=>{r.passedAtSeconds=0;r.segmentSeconds=0;});return {...s,grounded:true,terminal:{type:'sea'},position:{x:at.x,y:at.y-60,z:at.z}};};
+test('after a crash the flight goes on, from nowhere further along, and can be flown (every 1.5 km)',()=>{for(const mode of ['assist','expert']){const p=profile(mode),{line,gates}=course.rejoin;
+  for(const at of line.filter((_,i)=>i%30===5)){const i=gates.findIndex(s=>s>at.s);if(i<0)continue;const s=rejoinSupersonic(crash(p,i,at),p,course);assert.equal(s.grounded,false);assert.equal(s.terminal,null);assert.equal(s.crashes,1);assert.equal(s.penaltySeconds,10);
+    const pose=rejoinPose(course,i,at);assert.ok(pose.s<=Math.max(at.s,(gates[i-1]??0)+200),`${at.s} ${pose.s}`);assert.ok(s.groundClearance>40,String(at.s));
+    const {s:end}=fly(p,s,{seconds:9,pilot:seek(p,s)});assert.equal(end.grounded,false,`${mode} ${at.s}`);}}});
+test('sideways help has three strengths with their own records; the usual one keeps its records',()=>{const make=lineHelp=>createSupersonicProfile({controlMode:'assist',lineHelp},course);
+  assert.deepEqual(['normal','light','off'].map(v=>make(v).assist.lineG),[2,1,0]);assert.equal(make(undefined).fingerprint,make('normal').fingerprint);assert.equal(new Set(['normal','light','off'].map(v=>make(v).fingerprint)).size,3);
+  const e=v=>createSupersonicProfile({controlMode:'expert',lineHelp:v},course).fingerprint;assert.equal(e('off'),e('normal'));});

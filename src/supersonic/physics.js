@@ -71,14 +71,15 @@ export function createSupersonicState(profile = createSupersonicProfile(), cours
   };
 }
 const timePenalty = (state, profile) => (state.missedGates ?? 0) * (profile.assist?.missPenaltySeconds ?? 0) + (state.rejoins ?? 0) * REJOIN.penaltySeconds;
-/** Same attempt, clock, gates and fuel; only the flight itself starts again from the course line. */
+/** Same attempt, clock, gates and fuel; only the flight itself starts again from the course line. Also after a crash. */
 export function rejoinSupersonic(previous, profile, course) {
-  const pose = !previous.complete && !previous.grounded && rejoinPose(course, previous.activeGateIndex); if (!pose) return previous;
+  const crashed = previous.grounded === true, pose = !previous.complete && rejoinPose(course, previous.activeGateIndex, crashed ? previous.position : null); if (!pose) return previous;
   const state = cloneState(previous), orientation = supersonicOrientation(pose.heading, 0, 0);
   Object.assign(state, { position: pose.position, velocity: rotateVector({ x: 0, y: 0, z: -profile.startSpeed }, orientation), orientation, heading: pose.heading, pitch: 0, bank: 0, controlPitch: 0,
     speed: profile.startSpeed, mach: profile.startSpeed / profile.speedOfSound, verticalSpeed: 0, yawRate: 0, throttle: .5, angleOfAttack: 0, recoveryAssist: 0, gLoad: 1,
     supportAcceleration: { x: 0, y: profile.gravity, z: 0 }, crossingState: { sonicSide: 'subsonic' },
-    groundClearance: seaClearance(pose.position, orientation, profile.hull, surfaceLevel(course, pose.position, profile)), rejoins: (previous.rejoins ?? 0) + 1 });
+    groundClearance: seaClearance(pose.position, orientation, profile.hull, surfaceLevel(course, pose.position, profile)), rejoins: (previous.rejoins ?? 0) + 1,
+    ...(crashed ? { grounded: false, terminal: null, pendingSeconds: 0, crashes: (previous.crashes ?? 0) + 1 } : {}) });
   Object.assign(state.afterburner, { active: false, needsRelease: true, burstSeconds: 0, autoHoldSeconds: 0, autoRequest: false });
   const row = state.gateResults[state.activeGateIndex]; row.rejoins = (row.rejoins ?? 0) + 1; state.penaltySeconds = timePenalty(state, profile);
   return state;

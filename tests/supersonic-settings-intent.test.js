@@ -10,7 +10,7 @@ test('independent settings normalize finite values and write only the new key', 
   const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
   assert.deepEqual(loadSupersonicSettings(storage), { ...DEFAULT_SUPERSONIC_SETTINGS, controlMode: 'assist' });
   const result = saveSupersonicSettings(storage, { maxG: 99, pitchGain: -.2, radarRange: Infinity, fuelMode: 'gauge', maxBank: 99 });
-  assert.deepEqual(result, { saved: true, settings: { maxG: 12, pitchGain: .1, radarRange: 10000, fuelMode: 'gauge', controlMode: 'expert' } });
+  assert.deepEqual(result, { saved: true, settings: { maxG: 12, pitchGain: .1, radarRange: 10000, fuelMode: 'gauge', controlMode: 'expert', lineHelp: 'normal' } });
   assert.equal(data.get('twist.flight-settings.v1'), '{"maxBank":17}');
   assert.equal(data.size, 2); assert.ok(data.has(SUPERSONIC_SETTINGS_KEY));
   assert.equal(saveSupersonicSettings(null, {}).saved, false);

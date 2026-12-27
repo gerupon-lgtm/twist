@@ -33,7 +33,7 @@ export function supersonicSummary(source, record = {}) {
       minimumCenterDistance: finite(row.minimumCenterDistance), lastCrossingRadialDistance: finite(row.lastCrossingRadialDistance) })),
     afterburner: { seconds: finite(ab.seconds), uses: finite(ab.uses), consumed: finite(ab.consumed), earned: finite(ab.earned),
       maxSpeed: finite(ab.maxSpeed), unlimited: ab.unlimited === true, fuel: finite(ab.fuel) },
-    missedGates: state.missedGates ?? 0, rejoins: state.rejoins ?? 0, penaltySeconds: state.penaltySeconds ?? 0,
+    missedGates: state.missedGates ?? 0, rejoins: state.rejoins ?? 0, crashes: state.crashes ?? 0, penaltySeconds: state.penaltySeconds ?? 0,
     complete: (state.complete ?? source.complete ?? metrics.complete) === true, grounded: (state.grounded ?? source.grounded ?? metrics.grounded) === true,
   };
 }

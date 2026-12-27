@@ -49,8 +49,15 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   controlLabel.htmlFor=sierraControl.id='sierra10-controlMode';controlCaption.textContent=labels.controlMode;
   for(const option of controlField.options)sierraControl.add(new Option(optionLabels[option.value],option.value));
   controlLabel.append(controlCaption,sierraControl);courseNote.append(controlLabel);
+  const lineLabel=document.createElement('label'),lineCaption=document.createElement('span'),lineSelect=document.createElement('select'),lineNote=document.createElement('p');
+  lineLabel.htmlFor=lineSelect.id='sierra4-lineHelp';lineCaption.textContent='1/4の左右の手助け（アシストのみ）';
+  for(const [value,text] of [['normal','ふつう'],['light','弱め'],['off','なし']])lineSelect.add(new Option(text,value));lineSelect.value=settings.lineHelp;
+  lineNote.textContent='谷の曲がりに沿って、左右を軽く引っ張る強さです。慣れたら弱めて挑戦できます。「なし」でも、門の近くでは他のコースと同じ弱い引き寄せが残ります。自己ベストとゴーストは強さごとに別です。次の新しい飛行から反映します。';
+  lineLabel.append(lineCaption,lineSelect);courseNote.append(lineLabel,lineNote);
+  const syncLine=()=>{lineSelect.disabled=settings.controlMode!=='assist';};syncLine();
+  lineSelect.addEventListener('input',()=>{const result=saveSupersonicSettings(storage,{...settings,lineHelp:lineSelect.value});settings=result.settings;refreshEffective();onChange({...settings},{key:'lineHelp',saved:result.saved});});
   // One saved choice, shown in both course groups. The original control owns saving.
-  const sharedControl=fields.querySelector('#supersonic-controlMode'),syncControl=()=>{sierraControl.value=settings.controlMode;};syncControl();
+  const sharedControl=fields.querySelector('#supersonic-controlMode'),syncControl=()=>{sierraControl.value=settings.controlMode;syncLine();};syncControl();
   sharedControl.addEventListener('input',syncControl);
   sierraControl.addEventListener('input',()=>{sharedControl.value=sierraControl.value;sharedControl.dispatchEvent(new Event('input'));});
   fields.after(courseNote);

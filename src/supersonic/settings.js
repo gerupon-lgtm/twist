@@ -1,5 +1,7 @@
 export const SUPERSONIC_SETTINGS_KEY = 'twist.supersonic-settings.v1';
-export const DEFAULT_SUPERSONIC_SETTINGS = Object.freeze({ maxG: 9, fuelMode: 'unlimited', pitchGain: .35, radarRange: 10000, controlMode: 'expert' });
+export const DEFAULT_SUPERSONIC_SETTINGS = Object.freeze({ maxG: 9, fuelMode: 'unlimited', pitchGain: .35, radarRange: 10000, controlMode: 'expert', lineHelp: 'normal' });
+/** How much of a valley course's sideways help is used: share of its full strength. */
+export const LINE_HELP = Object.freeze({ normal: 1, light: .5, off: 0 });
 /** What a player gets until choosing. The kernel default above stays the pre-0.1.64 behaviour. */
 export const PLAYER_CONTROL_MODE = 'assist';
 const validControl = value => value === 'assist' || value === 'expert';
@@ -25,6 +27,7 @@ export function normalizeSupersonicSettings(value) {
   }
   if (value?.fuelMode === 'gauge' || value?.fuelMode === 'unlimited') result.fuelMode = value.fuelMode;
   if (validControl(value?.controlMode)) result.controlMode = value.controlMode;
+  if (Object.hasOwn(LINE_HELP, value?.lineHelp ?? '')) result.lineHelp = value.lineHelp;
   return result;
 }
 export function loadSupersonicSettings(storage) {

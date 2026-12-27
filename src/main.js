@@ -120,13 +120,16 @@ function dailyMode(){return playMode==='flight'&&selectedCourse.id===DAILY_COURS
 function waveMode(){return selectedCourse.id===SONIC_WAVE_COURSE_ID||selectedCourse.id===DAILY_COURSE_ID;}
 function valleyMode(){return selectedCourse.id===SIERRA_VALLEY_COURSE_ID;}
 const targetCapture=createTargetCapture();
-const rejoinOffer=createRejoinOffer();let rejoinHold=0,rejoinOffered=false;
+const rejoinOffer=createRejoinOffer();let rejoinHold=0,rejoinOffered=false,crashHold=0,afterCrash=false;
 const rejoinPanel=createRejoinPanel({root:app,onRejoin:rejoinCourse});
 /** The tilt reference stays as it is: the phone is often held far over at this moment. */
 function rejoinCourse(){
   if(phase!=='running'||rejoinHold>0||!rejoinOffered||!stage?.rejoin?.())return;
-  approaches.jump();passbys.jump();rejoinOffer.reset();rejoinOffered=false;setThrottle(.5);rejoinHold=REJOIN.holdSeconds;
+  afterCrash=false;waitOnCourse();
 }
+function waitOnCourse(){approaches.jump();passbys.jump();rejoinOffer.reset();rejoinOffered=false;setThrottle(.5);rejoinHold=REJOIN.holdSeconds;}
+/** Courses with a way back go on after a crash. A pause in that moment settles it first, so no flight is resumed on the ground. */
+function settleCrash(){if(!crashHold)return;crashHold=0;if(stage?.rejoin?.()){afterCrash=true;waitOnCourse();}}
 function canyonMode(){return selectedCourse.id===SIERRA4_COURSE_ID;}
 function sierra10Mode(){return isSierra10Course(selectedCourse);}
 function effectivePitchMode(){return sonicMode()?'angle':pitchMode;}
@@ -175,8 +178,8 @@ function missNotice(state,language){
   return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${selectedCourse.gates?.[state.collected]?.pointName??state.collected+1}`}`;
 }
 function sonicClearText(sonic){
-  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0;const cleared=canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
-  return `${cleared}${[missed?`MISS ${missed}回`:'',rejoins?`コース復帰 ${rejoins}回`:''].filter(Boolean).join('と')}で、タイムに${sonic.penaltySeconds}秒を加えました。`;
+  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0,crashes=sonic?.crashes??0;const cleared=canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
+  return `${cleared}${[missed?`MISS ${missed}回`:'',crashes?`墜落 ${crashes}回`:'',rejoins>crashes?`コース復帰 ${rejoins-crashes}回`:''].filter(Boolean).join('、')}で、タイムに${sonic.penaltySeconds}秒を加えました。`;
 }
 function sonicReport(){
   const state=stage?.getStatus();if(!sonicMode()||!state?.supersonic)return null;
@@ -193,7 +196,7 @@ function makeStage(){
 }
 const radarNotice=$('radar-upgrade-notice'),radarAdjustments=$('flight-adjustments');let radarOfferSeen=false;
 $('setting-radarRange').closest('label').after(radarNotice);
-function resetRouteRecords(){rejoinHold=0;rejoinOffered=false;rejoinOffer.reset();wristRecord.reset();routeTiming.reset(selectedCourse.lights.length);approaches.reset(selectedCourse.lights.length);straights.reset(selectedCourse.abStraights);passbys.reset();courseTime=null;passScenery=null;passTargetId=null;passCandidates=[];}
+function resetRouteRecords(){rejoinHold=0;crashHold=0;afterCrash=false;rejoinOffered=false;rejoinOffer.reset();wristRecord.reset();routeTiming.reset(selectedCourse.lights.length);approaches.reset(selectedCourse.lights.length);straights.reset(selectedCourse.abStraights);passbys.reset();courseTime=null;passScenery=null;passTargetId=null;passCandidates=[];}
 function resetRoute(){
   if(sonicMode()){stage.reset({supersonicSettings:sonicPanel.getSettings()});sonicActivity.begin(stage.getStatus().supersonic);}else stage.reset();
   afterburnerSession.beginLeg();resetRouteRecords();exitNoticeUntil=0;
@@ -591,6 +594,7 @@ function halt() {
 
 function pause(message = '止まっています。スマホを楽な持ち方に戻してから再開してください。') {
   if (!['running', 'ready', 'waiting'].includes(phase)) return;
+  settleCrash();
   lastPauseReason=message;
   flowCoordinator?.cancel();
   permissionAttempt++;
@@ -1118,8 +1122,9 @@ function frame(now) {
   const rawDt=clock?Math.max(0,(clock.time-previousFrame)/1000):null;
   const frameDt = sonicMode()?rawDt:clock?clock.dt:Math.min((now - previousFrame) / 1000, 0.05);
   // After a return to the course the flight, its clock and its records wait; tilt readings go on.
-  const rejoining=rejoinHold>0&&phase==='running',dt=rejoining?0:frameDt;
-  if(rejoining)rejoinHold=Math.max(0,rejoinHold-frameDt);
+  const crashing=crashHold>0&&phase==='running',rejoining=crashing||rejoinHold>0&&phase==='running',dt=rejoining?0:frameDt;
+  if(crashing){crashHold=Math.max(1e-6,crashHold-frameDt);if(crashHold<=1e-6)settleCrash();}
+  else if(rejoining)rejoinHold=Math.max(0,rejoinHold-frameDt);
   if(clock)now=clock.time;
   previousFrame = now;
   if (stage) {
@@ -1200,7 +1205,8 @@ function frame(now) {
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'clear', flightSession.lastLegSnapshot()));
       flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)+ghostText}:state.supersonic?.missedGates||state.supersonic?.rejoins||ghostText?{description:sonicClearText(state.supersonic)+ghostText}:{})});
     }
-    if (state.grounded && phase === 'running') {
+    if(state.grounded&&phase==='running'&&sonicMode()&&selectedCourse.rejoin){if(!crashHold){crashHold=REJOIN.crashSeconds;feedback.event('crash');}}
+    else if (state.grounded && phase === 'running') {
       let description = '地面まで0mで接触しました。';
       if (lastFlightSnapshot) {
         const s = lastFlightSnapshot;
@@ -1219,7 +1225,7 @@ function frame(now) {
     }
     updateHud(now, state);
     rejoinOffered=wasRunning&&phase==='running'&&playMode==='flight'&&rejoinOffer.update(dt,state.supersonic??null,selectedCourse);
-    rejoinPanel.update({offered:rejoinOffered,hold:phase==='running'?rejoinHold:0});
+    rejoinPanel.update({offered:rejoinOffered,hold:phase==='running'?rejoinHold:0,crashed:afterCrash,crashing:phase==='running'&&crashHold>0});
     const captured=playMode==='flight'&&phase==='running'?targetCapture.update(state,`${state.attemptId??''}:${selectedCourse.id}:${state.collected}`):(targetCapture.reset(),false);
     updateCockpitObjective(state,playMode==='flight'&&cameraMode==='cockpit'&&phase==='running',{language:phase==='running'?flightPanel.getSettings().hudLanguage:'ja',captured});
     const sonicObstacles=[...(state.supersonic?sonicPanel.getObstacleRects():[]),...(instrumentHud?.obstacles()??[]),...rejoinPanel.obstacle()];
@@ -1245,7 +1251,7 @@ function courseCard(id){
   const bestSeconds=isSupersonicCourse(course)?sonicBests.best(supersonicBestKey(createSupersonicProfile(sonicPanel.getSettings(),course),course)):courseBests.best(course,playMode);
   return {id,name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
     createPreviewSVG:({width,height})=>createCoursePreviewSVG(course,{width,height,featured:true}),
-    ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):id===SIERRA4_COURSE_ID?{detail:`門${course.targetCount}枚→標的G · 約55km · 狭い谷と山越え · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'マッハ1で約2分50秒・最大9G'}:isSierra10Course(course)?{detail:`門A〜F→出口G · 約19.9km · ${id===SIERRA_VALLEY_COURSE_ID?'起伏あり':'亜音速'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
+    ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):id===SIERRA4_COURSE_ID?{detail:`門${course.targetCount}枚→標的G · 約55km · 狭い谷と山越え · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト'+({light:'（左右弱め）',off:'（左右なし）'}[sonicPanel.getSettings().lineHelp]??''):'上級'}`,timeHint:'マッハ1で約2分50秒・最大9G'}:isSierra10Course(course)?{detail:`門A〜F→出口G · 約19.9km · ${id===SIERRA_VALLEY_COURSE_ID?'起伏あり':'亜音速'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
 }
 function cancelFlowPending(fresh){
   permissionAttempt++;flowPermissionAwaiting=false;pendingCalibration=false;clearTimeout(waitingTimer);pwa.cancelEntry();halt();reference=null;
