@@ -17,3 +17,5 @@ test('time is charged once per return, together with misses, and the attempt goe
 test('good flights are never offered a return, a lost one soon is',()=>{for(const o of [{throttle:.5},{throttle:1}]){const p=profile('assist'),{s,offered}=fly(p,createSupersonicState(p,course),{...o,offer:createRejoinOffer()});assert.equal(s.complete,true);assert.equal(offered,0);}
   const offer=createRejoinOffer(),far={activeGateIndex:12,position:{x:9000,y:900,z:-26000}};let t=0;while(!offer.update(.1,far,course)&&t<5)t+=.1;assert.ok(t<2);
   const near=rejoinPose(course,12).position;offer.update(.1,{...far,position:near},course);assert.equal(offer.update(.1,{...far,position:{...near,x:near.x-30}},course),false);});
+test('Sandy Point stands alone: the land around it stays well below the peak',()=>{const g=course.gates[12].center,top=sierra4HeightAt(g.x,g.z);assert.ok(top>325);
+  for(const radius of [1200,2000,3000])for(let a=0;a<360;a+=10){const h=sierra4HeightAt(g.x+radius*Math.cos(a*Math.PI/180),g.z+radius*Math.sin(a*Math.PI/180));assert.ok(h<top-100,`${radius}m ${a}deg ${h}`);}});

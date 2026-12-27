@@ -71,11 +71,17 @@ function blend(x,z){
  for(let i=-span;i<=span;i++)for(let j=-span;j<=span;j++){const list=buckets.get((bx+i)*4096+bz+j);if(list)for(const p of list){const dx=x-p.x,dz=z-p.z,d2=dx*dx+dz*dz;if(d2<nearest)nearest=d2;const n=d2+14400,w=1/(n*n);weights+=w;floor+=w*p.floor;half+=w*p.width[0];run+=w*p.width[1];peak+=w*p.peak;}}
  return weights?{distance:Math.sqrt(nearest),floor:floor/weights,half:half/weights,run:run/weights,peak:peak/weights}:null;
 }
+/** Around Sandy Point the land lies low with a few spurs, so that the peak stands alone above it. */
+function plainAround(x,z){
+ const d=Math.hypot(x-S.x,z-S.z),share=1-smooth((d-3400)/2200);if(!share)return {share,height:0};
+ return {share,height:40+noise(x,z,1100,4)*45+150*Math.exp(-((d/1350)**2))*(.45+noise(x,z,430,5)*1.1)};
+}
 function rawHeight(x,z){
- const b=blend(x,z),far=130+noise(x,z,2600,1)*220+noise(x,z,800,2)*70;if(!b||b.distance>REACH)return far;
- const rise=smooth((b.distance-b.half)/b.run),wall=170+noise(x,z,1500,1)*90+noise(x,z,520,2)*50;
+ const b=blend(x,z),plain=plainAround(x,z),far=between(130+noise(x,z,2600,1)*220+noise(x,z,800,2)*70,plain.height,plain.share);if(!b||b.distance>REACH)return far;
+ // The mountain itself is a narrow, broken ridge under the line, not a wide valley floor.
+ const across=(b.distance-b.half*(1-.8*b.peak))/(b.run*(1+.35*b.peak)),steepSide=Math.max(0,Math.min(1,across)),rise=between(smooth(across),1-(1-steepSide)**1.7,b.peak),crag=b.peak*4*rise*(1-rise)*((noise(x,z,300,6)-.5)*110+(noise(x,z,140,7)-.5)*50),wall=170+noise(x,z,1500,1)*90+noise(x,z,520,2)*50;
  // Around the summit the ground falls away to the sides instead of rising.
- const ridge=between(wall,-150+noise(x,z,520,2)*80,b.peak),land=b.floor+(noise(x,z,520,3)*2-1)*5*(1-rise)+rise*ridge;
+ const ridge=between(wall,-150+noise(x,z,520,2)*80,b.peak),land=b.floor+(noise(x,z,520,3)*2-1)*5*(1-rise)+crag+rise*between(ridge,plain.height-b.floor,plain.share);
  return Math.max(0,between(land,far,smooth((b.distance-REACH*.55)/(REACH*.4))));
 }
 export const SIERRA4_GRID=Object.freeze({cell:62.5,cells:32});
@@ -100,7 +106,7 @@ export function sierra4SteepAt(x,z){const rx=x-S.x,rz=z-S.z,before=rx*back.x+rz*
 export function sierra4AimAt(x,z,ahead){let best=810000,index=-1;const bx=Math.floor(x/BUCKET),bz=Math.floor(z/BUCKET);
  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const list=buckets.get((bx+i)*4096+bz+j);if(list)for(const p of list){const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;index=p.index;}}}
  return index<0?null:track[Math.min(track.length-1,index+Math.round(ahead/50))];}
-export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-1',streamed:true,grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
+export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-2',streamed:true,landmark:Object.freeze({x:S.x,z:S.z,radius:3000,base:75,top:165,view:16000}),grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
 const point=(x,y,z)=>({x,y,z}),passes=marks.filter(m=>m.point.gate),plain=new Set(['A','B','C','D','E','F']);
 let extra=0;
 const gates=passes.map((m,index)=>{const last=index===passes.length-1,normal=point(-m.hx,0,-m.hz),l=Math.hypot(m.hx,m.hz);normal.x/=l;normal.z/=l;
