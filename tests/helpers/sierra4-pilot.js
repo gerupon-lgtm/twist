@@ -1,8 +1,9 @@
 import {SIERRA4_COURSE as course,SIERRA4_ROUTE as route,sierra4GuideAt,sierra4SteepAt} from '../../src/courses/sierra4.js';
 const D=180/Math.PI,clamp=(v,m)=>Math.max(-m,Math.min(m,v)),angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 /** Follows the valley it can see: eyes 2.2 s ahead, late hands, and eases off the burner before the big bends. */
-export function createSierra4Pilot(profile,{late=18,burner=false,climb=true}={}){
+export function createSierra4Pilot(profile,{late=18,burner=false,climb=true,near=null}={}){
   const turns=[],pulls=[],assist=Boolean(profile.assist);let at=0,tilt=0,pitch=0;
+  if(near)route.forEach((p,i)=>{if(Math.hypot(p.x-near.x,p.z-near.z)<Math.hypot(route[at].x-near.x,route[at].z-near.z))at=i;});
   return s=>{
     let best=Infinity;for(let j=Math.max(0,at-5),end=Math.min(route.length,at+40);j<end;j++){const d=(route[j].x-s.position.x)**2+(route[j].z-s.position.z)**2;if(d<best){best=d;at=j;}}
     const aim=route[Math.min(route.length-1,at+Math.round(s.speed*2.2/50))],dx=aim.x-s.position.x,dz=s.position.z-aim.z,side=2*s.speed**2*Math.sin(angle(Math.atan2(dx,dz)-s.heading))/Math.hypot(dx,dz)/9.8;

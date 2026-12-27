@@ -3,7 +3,7 @@ const step=(page,value)=>expect(page.locator('#start-flow-panel')).toHaveAttribu
 const tick=(page,ms)=>page.clock.runFor(ms);
 const data=page=>page.locator('#app').evaluate(a=>({phase:a.dataset.phase,grounded:a.dataset.grounded,position:JSON.parse(a.dataset.position),active:JSON.parse(a.dataset.session).elapsedSeconds}));
 async function fly(page,size,camera='chase'){
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize(size);await page.clock.install();
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|WebGLProgram/i.test(m.text()))errors.push(m.text().slice(0,300));});await page.setViewportSize(size);await page.clock.install();
   await page.addInitScript(camera=>{if(!/^https?:$/.test(location.protocol))return;localStorage.setItem('twist.start-flow.v1',JSON.stringify({tutorialSeen:true,inputMethod:'practice',camera}));localStorage.setItem('twist.briefing.v1',JSON.stringify({version:1,mode:'off',seen:[]}));localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,bgm:false,vibration:false}));Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});},camera);
   await page.goto('/');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));await tick(page,200);
   await page.locator('#start-flow-start').click();await step(page,'courses');await page.locator('#start-flow-course-cards [data-course-id="sierra4"]').click();await page.locator('#start-flow-course-start').click();await step(page,'pose');await page.locator('#start-flow-hold').click();await step(page,'countdown');

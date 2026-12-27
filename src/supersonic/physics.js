@@ -78,7 +78,7 @@ export function rejoinSupersonic(previous, profile, course) {
   Object.assign(state, { position: pose.position, velocity: rotateVector({ x: 0, y: 0, z: -profile.startSpeed }, orientation), orientation, heading: pose.heading, pitch: 0, bank: 0, controlPitch: 0,
     speed: profile.startSpeed, mach: profile.startSpeed / profile.speedOfSound, verticalSpeed: 0, yawRate: 0, throttle: .5, angleOfAttack: 0, recoveryAssist: 0, gLoad: 1,
     supportAcceleration: { x: 0, y: profile.gravity, z: 0 }, crossingState: { sonicSide: 'subsonic' },
-    groundClearance: seaClearance(pose.position, orientation, profile.hull, surfaceLevel(course, pose.position, profile)), rejoins: (previous.rejoins ?? 0) + 1,
+    groundClearance: seaClearance(pose.position, orientation, profile.hull, surfaceLevel(course, pose.position, profile)), rejoins: (previous.rejoins ?? 0) + 1, resumedAtSeconds: previous.simulationSeconds,
     ...(crashed ? { grounded: false, terminal: null, pendingSeconds: 0, crashes: (previous.crashes ?? 0) + 1 } : {}) });
   Object.assign(state.afterburner, { active: false, needsRelease: true, burstSeconds: 0, autoHoldSeconds: 0, autoRequest: false });
   const row = state.gateResults[state.activeGateIndex]; row.rejoins = (row.rejoins ?? 0) + 1; state.penaltySeconds = timePenalty(state, profile);
@@ -186,6 +186,8 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
   if (dt === 0) return result('zero-dt');
   if (state.grounded || state.complete) { state.pendingSeconds = 0; stopAB(); return result(state.grounded ? 'sea' : 'complete'); }
   const input = cleanInput(rawInput, profile, profile.assist ? course.surface?.steepAt?.(state.position.x, state.position.z) ?? 1 : 1);
+  // The phone is rarely held level again at the end of the wait: up and down come back gradually.
+  if (state.resumedAtSeconds !== undefined) input.pitch *= clamp((state.simulationSeconds - state.resumedAtSeconds) / REJOIN.easeSeconds, 0, 1);
   const emit = (type, atSeconds, position, payload = {}, offsetSeconds = advancedSeconds) => {
     state.eventSerial++;
     events.push({ attemptId: state.attemptId, id: state.eventSerial, serial: state.eventSerial, type, atSeconds,

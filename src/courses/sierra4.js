@@ -31,8 +31,11 @@ bends('D','E',[[.33,280],[.66,-280,true]]);
 add(by('E'),2800,WIDE,{gate:true,name:'E'});
 bends('E','F',[[.35,-320,true],[.62,320]]);
 add(by('F'),2800,WIDE,{gate:true,name:'F'});
-const S=by('S'),G=by('G'),back=unit(G,S),LOOP=10100;
-wanted.push({x:S.x+back.x*LOOP,z:S.z+back.z*LOOP,radius:2350,width:WIDE,floor:40,vertex:true,gate:true});
+const S=by('S'),G=by('G'),back=unit(G,S),LOOP=5850,TURN_RADIUS=2350;
+// Two bends, then a long straight with the mountain ahead: the pilot sees the peak before the climb begins.
+{const x=S.x+back.x*LOOP,z=S.z+back.z*LOOP;
+ wanted.push({x:x+.7071*4300,z:z+.7071*4300,radius:TURN_RADIUS,width:WIDE,floor:60,vertex:true,gate:true});
+ wanted.push({x,z,radius:TURN_RADIUS,width:WIDE,floor:40,vertex:true,gate:true});}
 /** Move each corner outward until its arc touches the wanted point, then sample the line every 50 m. */
 const first=unit(by('A'),wanted[1]),begin={x:by('A').x-first.x*1100,z:by('A').z-first.z*1100},end={x:G.x-back.x*2600,z:G.z-back.z*2600};
 const corners=wanted.map(p=>({...p}));
@@ -54,7 +57,7 @@ export const SIERRA4_ROUTE=freeze(line.map(p=>({...p})));
 const smooth=t=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);},between=(a,b,t)=>a+(b-a)*t;
 const summit=marks.find(m=>m.point.name==='S'),goal=marks.at(-1);
 /** The land under the line: gentle between gates, then one climb to the summit and the drop behind it. */
-export const SUMMIT_CLIMB=1900;
+export const SUMMIT_CLIMB=1600;
 const anchors=[{s:0,floor:0,width:WIDE},...marks.slice(0,-2).map(m=>({s:m.s,floor:m.point.floor,width:m.point.width}))];
 function profileAt(s){
  if(s>=summit.s)return {floor:between(S.floor,G.floor,smooth((s-summit.s)/(goal.s-summit.s))),width:WIDE,peak:1-smooth((s-summit.s)/(goal.s-summit.s))};
@@ -106,7 +109,7 @@ export function sierra4SteepAt(x,z){const rx=x-S.x,rz=z-S.z,before=rx*back.x+rz*
 export function sierra4AimAt(x,z,ahead){let best=810000,index=-1;const bx=Math.floor(x/BUCKET),bz=Math.floor(z/BUCKET);
  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const list=buckets.get((bx+i)*4096+bz+j);if(list)for(const p of list){const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;index=p.index;}}}
  return index<0?null:track[Math.min(track.length-1,index+Math.round(ahead/50))];}
-export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-2',streamed:true,landmark:Object.freeze({x:S.x,z:S.z,radius:3000,base:75,top:165,view:16000}),grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
+export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-3',streamed:true,landmark:Object.freeze({x:S.x,z:S.z,radius:3000,base:62,top:130,snow:225,view:16000}),grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
 const point=(x,y,z)=>({x,y,z}),passes=marks.filter(m=>m.point.gate),plain=new Set(['A','B','C','D','E','F']);
 let extra=0;
 const gates=passes.map((m,index)=>{const last=index===passes.length-1,normal=point(-m.hx,0,-m.hz),l=Math.hypot(m.hx,m.hz);normal.x/=l;normal.z/=l;
@@ -128,7 +131,9 @@ export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',ca
  /** The bending line for maps; gate entries carry their order. */
  previewLine:[...line.filter((p,i)=>i%8===0&&p.s<goal.s-200).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,s:p.s})),...passes.map((m,i)=>({...gates[i].center,s:m.s,gate:i}))].sort((a,b)=>a.s-b.s),
  /** Where a lost pilot may be put back: the line itself, and for the mountain the straight after the last bend. */
- rejoin:{line:line.filter(p=>p.s<=goal.s).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,hx:p.hx,hz:p.hz,s:p.s})),gates:passes.map(m=>m.s),finalFrom:gates.length-2,finalStart:summit.s-(LOOP-arc(corners.length-1).tangent)+50},
+ rejoin:{line:line.filter(p=>p.s<=goal.s).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,hx:p.hx,hz:p.hz,s:p.s})),gates:passes.map(m=>m.s),finalFrom:gates.length-2,finalStart:summit.s-(LOOP-arc(corners.length-1).tangent)+50,
+  // Behind the summit the way on starts over the top, already at its height, for another dive at the target.
+  goalStart:summit.s-500,goalHeight:gates.at(-2).center.y+110},
  routeLength:goal.s,routeMarks:line.filter((_,i)=>i%14===7&&line[i].s<summit.s-800).map(p=>{const w=profileAt(p.s).width[0];return {x:p.x,z:p.z,right:{x:-p.hz,z:p.hx},offset:w+45};}),
  flightProfile:SIERRA4_FLIGHT_PROFILE,surface:SIERRA4_SURFACE,
  arena:{id:'sierra4',halfExtent:24000,width:48000,depth:48000,seaLevel:0,maxAltitude:3000,minHeight:0,maxHeight:3000,bounds:{minX:-24000,maxX:24000,minZ:-24000,maxZ:24000},landmarks:[]},
