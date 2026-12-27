@@ -36,10 +36,19 @@ export function assistPullG(pilotG,state,gate,profile){
   const limit=a.pullG*speedScale(state.speed,a);
   return clamp(speed*error/a.pullSeconds/profile.gravity,-limit,limit)*authority;
 }
-export function assistedBank(bank,state,gate,profile){
+/** Left/right pull in G along a bending valley, so the pilot corrects instead of drawing every bend. Null off the line. */
+export function assistLineG(pilotG,state,surface,profile){
+  const a=profile.assist;if(!a?.lineG||!surface?.aimAt)return null;
+  const {position:p,velocity:v}=state,speed=Math.hypot(v.x,v.z),aim=surface.aimAt(p.x,p.z,speed*a.lineSeconds);if(!aim)return null;
+  const dx=aim.x-p.x,dz=aim.z-p.z,raw=Math.atan2(dx,-dz)-Math.atan2(v.x,-v.z),error=Math.atan2(Math.sin(raw),Math.cos(raw));
+  if(Math.abs(error)>Math.PI/2)return null;
+  const limit=a.lineG*speedScale(state.speed,a);
+  return clamp(2*speed*speed*Math.sin(error)/Math.hypot(dx,dz)/profile.gravity,-limit,limit)*fade(Math.abs(pilotG)/assistTurnG(profile.maxG,state.speed,a),a.pilotFadeStart,a.pilotFadeEnd);
+}
+export function assistedBank(bank,state,gate,profile,surface){
   // Intent only knows the shared base mapping; turn its share of full tilt into this course and speed.
   const pilotG=Math.tan(bank)*assistTurnG(profile.maxG,state.speed,profile.assist)/assistTurnG(profile.maxG);
-  return clamp(Math.atan(pilotG+assistPullG(pilotG,state,gate,profile)),-profile.maxBankRadians,profile.maxBankRadians);
+  return clamp(Math.atan(pilotG+(assistLineG(pilotG,state,surface,profile)??assistPullG(pilotG,state,gate,profile))),-profile.maxBankRadians,profile.maxBankRadians);
 }
 /**
  * Height help for land courses: with a near-neutral tilt the nose follows the valley floor, a few degrees at most.
@@ -48,6 +57,8 @@ export function assistedBank(bank,state,gate,profile){
 export function assistedPitch(pitch,state,surface,profile){
   const a=profile.assist,{position:p,velocity:v}=state,ahead=Math.hypot(v.x,v.z)*a.heightSeconds;if(!(ahead>1))return pitch;
   const height=surface.guideAt(p.x+v.x*a.heightSeconds,p.z+v.z*a.heightSeconds);if(height===null)return pitch;
-  const rad=Math.PI/180,wanted=clamp(Math.atan2(height-p.y,ahead),-a.heightDiveDegrees*rad,a.heightLimitDegrees*rad);
-  return clamp(pitch+wanted*fade(Math.abs(pitch)/profile.maxPitchRadians,.1,.35),-profile.maxPitchRadians,profile.maxPitchRadians);
+  // In the valley a normal firm tilt (about 5 degrees) must win over the help; near the mountain the scale is the steep one.
+  const rad=Math.PI/180,steep=surface.steepAt?.(p.x,p.z)??1,dive=a.heightLimitDegrees+(a.heightDiveDegrees-a.heightLimitDegrees)*steep;
+  const wanted=clamp(Math.atan2(height-p.y,ahead),-dive*rad,a.heightLimitDegrees*rad),full=profile.maxPitchRadians*(profile.pitchCurve+(1-profile.pitchCurve)*steep);
+  return clamp(pitch+wanted*fade(Math.abs(pitch)/full,.1+.1*(1-steep),.35+.3*(1-steep)),-profile.maxPitchRadians,profile.maxPitchRadians);
 }

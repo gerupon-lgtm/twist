@@ -1,6 +1,6 @@
 import { createSupersonicProfile, supersonicFingerprint } from './profile.js';
 import { SUPERSONIC_COURSE, validateSupersonicCourse } from './course.js';
-import { assistedBank, assistedPitch } from './assist.js';
+import { assistedBank, assistedPitch, assistTurnG } from './assist.js';
 import { REJOIN, rejoinPose } from './rejoin.js';
 import { gateCrossing, seaClearance, sweepSea, normalizeQuaternion, slerpQuaternion, rotateVector } from './gate-crossing.js';
 
@@ -96,15 +96,22 @@ function cloneState(previous) {
     effectiveSettings: { ...previous.effectiveSettings }, supportAcceleration: { ...previous.supportAcceleration }, afterburner: { ...previous.afterburner },
     metrics: { ...previous.metrics }, crossingState: { ...previous.crossingState }, gateResults: previous.gateResults.map(row => ({ ...row })) };
 }
-/** A course with steep land keeps small tilts gentle and saves the steep angles for a firm pull. */
-function pitchDemand(radians, profile) {
+/** Same gentle straight response as every other course; only where the land needs it (steep 0..1) does a firm pull add more. */
+function pitchDemand(radians, profile, steep) {
   if (!profile.pitchCurve) return clamp(radians, -profile.maxPitchRadians, profile.maxPitchRadians);
   const u = clamp(radians / (15 * profile.pitchGain * Math.PI / 180), -1, 1);
-  return profile.maxPitchRadians * (profile.pitchCurve * u + (1 - profile.pitchCurve) * u ** 3);
+  return profile.maxPitchRadians * (profile.pitchCurve * u + steep * (1 - profile.pitchCurve) * u ** 3);
 }
-function cleanInput(input, profile) {
+/** A sideways tilt always carries some fore-aft tilt. While turning, that share is not taken as a climb or dive. */
+function unmixedPitch(radians, input, profile) {
+  const share = profile.assist?.pitchMix; if (!share || !Number.isFinite(input?.bankDemand)) return radians;
+  const full = 15 * profile.pitchGain * Math.PI / 180, u = clamp(radians / full, -1, 1);
+  const turn = Math.min(1, Math.abs(Math.tan(clamp(input.bankDemand, -1, 1) * profile.maxBankRadians)) / assistTurnG(profile.maxG)), ignored = share * turn;
+  return Math.sign(u) * Math.max(0, Math.abs(u) - ignored) / (1 - ignored) * full;
+}
+function cleanInput(input, profile, steep = 1) {
   return { bank: clamp(Number.isFinite(input?.bankDemand) ? input.bankDemand : 0, -1, 1) * profile.maxBankRadians,
-    pitch: pitchDemand(Number.isFinite(input?.pitchDemandRadians) ? input.pitchDemandRadians : 0, profile),
+    pitch: pitchDemand(unmixedPitch(Number.isFinite(input?.pitchDemandRadians) ? input.pitchDemandRadians : 0, input, profile), profile, steep),
     throttle: clamp(Number.isFinite(input?.throttle) ? input.throttle : .5, 0, 1), manual: input?.afterburnerRequested === true,
     auto: input?.autoAfterburner?.enabled === true,
     autoAngle: clamp(Number.isFinite(input?.autoAfterburner?.angleDegrees) ? input.autoAfterburner.angleDegrees : 35, 25, 60),
@@ -177,7 +184,7 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
   if (!Number.isFinite(dt) || dt < 0) return result('invalid-dt');
   if (dt === 0) return result('zero-dt');
   if (state.grounded || state.complete) { state.pendingSeconds = 0; stopAB(); return result(state.grounded ? 'sea' : 'complete'); }
-  const input = cleanInput(rawInput, profile);
+  const input = cleanInput(rawInput, profile, profile.assist ? course.surface?.steepAt?.(state.position.x, state.position.z) ?? 1 : 1);
   const emit = (type, atSeconds, position, payload = {}, offsetSeconds = advancedSeconds) => {
     state.eventSerial++;
     events.push({ attemptId: state.attemptId, id: state.eventSerial, serial: state.eventSerial, type, atSeconds,
@@ -202,7 +209,7 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
     if (active && !ab.unlimited) h = Math.min(h, ab.fuel / profile.fuel.drainPerSecond);
     // Recomputed each substep from the pilot's own request, never fed back into it.
     const stepInput = profile.assist
-      ? { ...input, bank: assistedBank(input.bank, state, course.gates[state.activeGateIndex], profile),
+      ? { ...input, bank: assistedBank(input.bank, state, course.gates[state.activeGateIndex], profile, course.surface),
         ...(profile.assist.heightSeconds && course.surface?.guideAt ? { pitch: assistedPitch(input.pitch, state, course.surface, profile) } : {}) } : input;
     let candidate = motion(state, h, stepInput, active, profile, state.speed >= profile.maxSpeed - 1e-8);
     let capHit = false;

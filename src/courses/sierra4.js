@@ -61,7 +61,7 @@ function profileAt(s){
  let i=anchors.findIndex(a=>a.s>s);if(i<0)i=anchors.length;const a=anchors[i-1],b=anchors[i]??a,t=smooth((s-a.s)/((b.s-a.s)||1)),climb=smooth((s-(summit.s-SUMMIT_CLIMB))/SUMMIT_CLIMB);
  return {floor:between(between(a.floor,b.floor,t),S.floor,climb),width:[between(a.width[0],b.width[0],t),between(a.width[1],b.width[1],t)],peak:climb};
 }
-const track=line.map(p=>({...p,...profileAt(p.s)}));
+const track=line.map((p,index)=>({...p,...profileAt(p.s),index}));
 const BUCKET=1000,REACH=3000,buckets=new Map();
 track.forEach((p,i)=>{if(i%2)return;const k=Math.floor(p.x/BUCKET)*4096+Math.floor(p.z/BUCKET);(buckets.get(k)??buckets.set(k,[]).get(k)).push(p);});
 const lattice=(x,z,salt)=>{let n=Math.imul(x,374761393)^Math.imul(z,668265263)^Math.imul(salt,2246822519);n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296;};
@@ -93,7 +93,14 @@ export function sierra4HeightAt(x,z){
 }
 /** Smooth height of the line itself, for the height help. */
 export function sierra4GuideAt(x,z){const b=blend(x,z);return b&&b.distance<1500?b.floor+FLIGHT_HEIGHT:null;}
-export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-1',streamed:true,grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt});
+/** 0 in the valley, 1 from just before the mountain on: where a firm pull may go beyond the ordinary 5 degrees. */
+const STEEP_FROM=2900,STEEP_FULL=2300;
+export function sierra4SteepAt(x,z){const rx=x-S.x,rz=z-S.z,before=rx*back.x+rz*back.z,side=Math.abs(rx*back.z-rz*back.x);return side>1500?0:smooth((STEEP_FROM-before)/(STEEP_FROM-STEEP_FULL));}
+/** The point of the line this far ahead of the nearest place, while still in the valley. */
+export function sierra4AimAt(x,z,ahead){let best=810000,index=-1;const bx=Math.floor(x/BUCKET),bz=Math.floor(z/BUCKET);
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const list=buckets.get((bx+i)*4096+bz+j);if(list)for(const p of list){const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;index=p.index;}}}
+ return index<0?null:track[Math.min(track.length-1,index+Math.round(ahead/50))];}
+export const SIERRA4_SURFACE=Object.freeze({kind:'heightfield',id:'sierra4-1',streamed:true,grid:SIERRA4_GRID,chunkSize:SIZE,chunk:sierra4Chunk,heightAt:sierra4HeightAt,guideAt:sierra4GuideAt,steepAt:sierra4SteepAt,aimAt:sierra4AimAt});
 const point=(x,y,z)=>({x,y,z}),passes=marks.filter(m=>m.point.gate),plain=new Set(['A','B','C','D','E','F']);
 let extra=0;
 const gates=passes.map((m,index)=>{const last=index===passes.length-1,normal=point(-m.hx,0,-m.hz),l=Math.hypot(m.hx,m.hz);normal.x/=l;normal.z/=l;
@@ -107,7 +114,7 @@ export const SIERRA4_FLIGHT_PROFILE=freeze({id:'sierra4-canyon-v1',startSpeed:30
  fuel:{capacity:100,startFuel:60,drainPerSecond:3,gateReward:12,lowAltitude:{maxClearance:90,minSpeed:250,perSecond:.75}},
  // Small tilts stay as gentle as elsewhere; only a firm pull reaches the mountain climb.
  referencePitchDegrees:40/.35,pitchCurve:.13,
- assist:{turnG:6,pullG:2,heightLimitDegrees:6,heightDiveDegrees:14,heightSeconds:1.6},
+ assist:{turnG:6,pullG:2,heightLimitDegrees:6,heightDiveDegrees:14,heightSeconds:1.6,pitchMix:.45,lineG:2,lineSeconds:2},
  settings:{maxG:9,fuelMode:'gauge',pitchGain:.35,radarRange:5000}});
 export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',category:'geographic-estimate',name:'シエラ縦断（1/4・試作）',choiceLabel:'シエラ縦断（1/4）',choiceDetail:'狭い谷と山越え',targetCount:gates.length-1,
  start:point(head.x,FLIGHT_HEIGHT,head.z),startHeading:Math.atan2(head.hx,-head.hz),gates,lights:gates.slice(0,-1).map(g=>({...g.center})),exit:{...goalGate},pointNames:gates.map(g=>g.pointName),
