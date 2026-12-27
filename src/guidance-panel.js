@@ -125,7 +125,7 @@ function placeHeading(camera,bearing,heading,bounds,obstacles,language){
  * Call after all existing HUD/legacy objective updates, including while paused.
  * Completion still returns targetVisible for the completion-frame timing sample.
  */
-export function updateGuidancePanel(state,{phase='running',camera='overlay',settings={},now,dt,extraObstacles=[]}={}){
+export function updateGuidancePanel(state,{phase='running',camera='overlay',settings={},now,dt,extraObstacles=[],captured=false}={}){
   const root=$('guidance-panel'),app=$('app');
   if(!root||state?.mode!=='flight'||phase!=='running'){clear();return null;}
   const total=state.total===undefined?3:state.total;
@@ -193,7 +193,7 @@ export function updateGuidancePanel(state,{phase='running',camera='overlay',sett
   }
 
   show(root,!(!flags.flightDirector&&!flags.targetHeadingCue&&!flags.edgeGuidance&&!notice));
-  root.dataset.camera=camera;root.dataset.target=count===total?'exit':'light';
+  root.dataset.camera=camera;root.dataset.target=count===total?'exit':'light';root.dataset.captured=String(Boolean(captured));
   root.dataset.hudLanguage=language;root.setAttribute('aria-label',language==='ja'?'次の目標への案内':'Flight guidance');
   text('guidance-path-caption',hudText(language,'flightPath'));
   app.dataset.guidanceEdge=flags.edgeGuidance?'on':'off';app.dataset.guidanceDirector=flags.flightDirector?'on':'off';

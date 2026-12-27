@@ -15,6 +15,7 @@
 .guidance-flight-path text{stroke:#102a38;stroke-width:3;fill:#fff;paint-order:stroke;font-size:10px;stroke-dasharray:none}
 .guidance-target-point{fill:none;stroke:#ff8ccb;stroke-width:2.5;filter:drop-shadow(0 1px 2px #482139)}
 .guidance-panel[data-target=exit] .guidance-target-point{stroke:#fff0a0;filter:drop-shadow(0 1px 2px #493912)}
+.guidance-panel[data-captured=true] .guidance-target-point{stroke:#ffd83d;stroke-width:3.5;fill:#ffd83d40;filter:drop-shadow(0 1px 2px #493912)}
 .guidance-edge-arrow{fill:#ff8ccb;stroke:#3f1733;stroke-width:3;paint-order:stroke;filter:drop-shadow(0 1px 2px #fff8)}
 .guidance-panel[data-target=exit] .guidance-edge-arrow{fill:#ffe66a;stroke:#4a3810}
 .guidance-edge-label{position:absolute;height:44px;padding:5px 7px;background:#183346ed;border:1px solid #ff8ccb;border-radius:6px;color:#fff;line-height:16px;box-shadow:0 1px 5px #102a1855}

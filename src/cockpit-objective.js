@@ -20,13 +20,23 @@ export function projectCockpitObjective({target,width,height,verticalFov,bounds,
   const rotation=covered?(Math.atan2(projected.x-free.x,-(projected.y-free.y))*180/Math.PI+360)%360:projected.rotation;
   return {...projected,visible:true,x:free.x,y:free.y,rotation,kind:'edge',occluded:covered};
 }
-export function placeObjectiveLabel(point,{bounds,obstacles=[],width=116,height=34}={}) {
+export function placeObjectiveLabel(point,{bounds,obstacles=[],lines=[],previous=null,width=116,height=34}={}) {
   if(!point||!valid(bounds))return null;
   const choices=[{x:point.x+22,y:point.y-height/2},{x:point.x-22-width,y:point.y-height/2},
     {x:point.x-width/2,y:point.y-22-height},{x:point.x-width/2,y:point.y+22}];
   const mark=box(point.x,point.y,34,34);
   const fits=p=>p.x>=bounds.left&&p.x+width<=bounds.right&&p.y>=bounds.top&&p.y+height<=bounds.bottom
     &&![mark,...obstacles].some(r=>overlaps({left:p.x,right:p.x+width,top:p.y,bottom:p.y+height},r));
+  if(lines.length){
+    // Flight lines and the course marker must stay readable: take the nearest spot that covers least of them.
+    for(const gap of [40,64,92,124])choices.push({x:point.x-width/2,y:point.y-gap-height},{x:point.x-width/2,y:point.y+gap},
+      ...[1,-1].flatMap(side=>[-1,1].map(end=>({x:side>0?point.x+gap*.7:point.x-gap*.7-width,y:end>0?point.y+gap:point.y-gap-height}))));
+    const cost=p=>{const area={left:p.x,right:p.x+width,top:p.y,bottom:p.y+height};
+      return lines.reduce((sum,r)=>sum+(overlaps(area,r,2)?(r.weight??1)*100:0),0)+Math.hypot(p.x+width/2-point.x,p.y+height/2-point.y)
+        -(previous&&Math.hypot(p.x-point.x-previous.x,p.y-point.y-previous.y)<1?90:0);};
+    let best=null,lowest=Infinity;for(const p of choices)if(fits(p)){const value=cost(p);if(value<lowest){lowest=value;best=p;}}
+    if(best)return best;
+  }
   const nearby=choices.find(fits);if(nearby)return nearby;
   for(let y=bounds.top;y+height<=bounds.bottom;y+=24)for(let x=bounds.left;x+width<=bounds.right;x+=24)if(fits({x,y}))return {x,y};
   return null;

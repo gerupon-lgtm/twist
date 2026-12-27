@@ -34,6 +34,7 @@ import {formatNavigationDistance} from './supersonic-units.js';
 import {loadCourseChoice,saveCourseChoice} from './course-choice.js';
 import {STAGE_HALF_EXTENT} from './boundary.js';
 import {updateBoundaryPanel} from './boundary-panel.js';
+import {createTargetCapture} from './target-capture.js';
 import {updateGuidancePanel} from './guidance-panel.js';
 import { Quaternion, MathUtils } from 'three';
 import { CONTROL_LIMITS, orientationQuaternion, relativeAngles, compensationQuaternion, projectedTiltAngles, deviceTiltAngles, composeDevicePose, controlRates, advanceSpeed } from './controls.js';
@@ -116,6 +117,7 @@ function sonicMode(){return playMode==='flight'&&isSupersonicCourse(selectedCour
 function dailyMode(){return playMode==='flight'&&selectedCourse.id===DAILY_COURSE_ID;}
 function waveMode(){return selectedCourse.id===SONIC_WAVE_COURSE_ID||selectedCourse.id===DAILY_COURSE_ID;}
 function valleyMode(){return selectedCourse.id===SIERRA_VALLEY_COURSE_ID;}
+const targetCapture=createTargetCapture();
 function canyonMode(){return selectedCourse.id===SIERRA4_COURSE_ID;}
 function sierra10Mode(){return isSierra10Course(selectedCourse);}
 function effectivePitchMode(){return sonicMode()?'angle':pitchMode;}
@@ -1203,9 +1205,10 @@ function frame(now) {
       flowCoordinator?.result(sonicMode()?{title:sierra10Mode()?'地面に接触しました':'海面に接触しました',description}:undefined);
     }
     updateHud(now, state);
-    updateCockpitObjective(state,playMode==='flight'&&cameraMode==='cockpit'&&phase==='running',{language:phase==='running'?flightPanel.getSettings().hudLanguage:'ja'});
+    const captured=playMode==='flight'&&phase==='running'?targetCapture.update(state,`${state.attemptId??''}:${selectedCourse.id}:${state.collected}`):(targetCapture.reset(),false);
+    updateCockpitObjective(state,playMode==='flight'&&cameraMode==='cockpit'&&phase==='running',{language:phase==='running'?flightPanel.getSettings().hudLanguage:'ja',captured});
     const sonicObstacles=[...(state.supersonic?sonicPanel.getObstacleRects():[]),...(instrumentHud?.obstacles()??[])];
-    const guidance=updateGuidancePanel(state,{phase,camera:cameraMode,settings:flightPanel.getSettings(),now,dt,extraObstacles:sonicObstacles});
+    const guidance=updateGuidancePanel(state,{phase,camera:cameraMode,settings:flightPanel.getSettings(),now,dt,extraObstacles:sonicObstacles,captured});
     updateBoundaryPanel(state,{phase,settings:flightPanel.getSettings(),extraObstacles:sonicObstacles});
     feedback.update(state,angles,inputMode,flightSteering,now,{enabled:phase==='running'&&playMode==='flight'&&flightPanel.getSettings().audioGuidance,bearingDeg:guidance?.bearingDeg});
     if(phase==='running')for(const event of passbys.advance(activeSeconds,{...state,objects:passObjects(state)}))feedback.passBy(event);

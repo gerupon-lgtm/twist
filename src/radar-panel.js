@@ -32,6 +32,8 @@ export function updateRadar(state, { visibility, phase, range, language='en',ext
   $('radar-range').textContent = formatNavigationDistance(range,Boolean(state.supersonic));
   const layer = $('radar-targets'); layer.replaceChildren();
   const targets = [...(state.navigationTargets || [])].sort((a,b) => Number(a.next) - Number(b.next));
+  // Captions claim space in order of need; the rest keep only their dot.
+  const order=[...targets].sort((a,b)=>Number(b.next)-Number(a.next)||Number(b.kind==='exit')-Number(a.kind==='exit')||(a.number??0)-(b.number??0)),taken=[],captions=new Map();
   for (const target of targets) {
     const point = projectRadarTarget({ position: state.position, target: target.position, heading: state.radarHeading, range });
     if (!point) continue;
@@ -46,11 +48,15 @@ export function updateRadar(state, { visibility, phase, range, language='en',ext
       : `${target.number}${sign}${target.next ? Math.round(Math.abs(point.height))+'m' : ''}`;
     const text = svg('text', { x: Math.max(-40,Math.min(40,x)), y: Math.max(-29,Math.min(32,y + (y < -20 ? 12 : -8))),
       'text-anchor': x > 15 ? 'end' : x < -15 ? 'start' : 'middle' });
-    text.textContent = target.pointName?`${caption}·${target.pointName}`:caption;
+    text.textContent = target.pointName&&target.pointName!==String(target.number)?`${caption}·${target.pointName}`:caption;
     const title = svg('title', {}); title.textContent = ja
       ? `${target.label}・${point.elevation === 'level' ? '同じ高さ' : (point.height > 0 ? '上' : '下')+Math.round(Math.abs(point.height))+'m'}・水平距離${Math.round(point.distance)}m`
       : `${hudTargetLabel(target,language)} ${hudHeightDelta(point.height,language,{digits:0})} ${Math.round(point.distance)}m`;
-    group.append(title, mark, text); layer.append(group);
+    group.append(title, mark, text); layer.append(group); captions.set(target,text);
+  }
+  for(const target of order){
+    const text=captions.get(target);if(!text)continue;const r=text.getBoundingClientRect();
+    if(!target.next&&taken.some(o=>rectanglesOverlap(r,o,1)))text.remove();else taken.push(r);
   }
 }
 
