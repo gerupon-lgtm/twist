@@ -1,0 +1,26 @@
+/** Back onto the course after getting lost: a choice offered to the pilot, paid for in time. */
+export const REJOIN=Object.freeze({penaltySeconds:10,holdSeconds:3,offDistance:900,offSeconds:1.5,backDistance:600,awaySeconds:6,awayDistance:1500,leadMetres:1600});
+export function courseLineDistance(course,position){
+  let best=Infinity;for(const p of course?.rejoin?.line??[]){const d=(p.x-position.x)**2+(p.z-position.z)**2;if(d<best)best=d;}return Math.sqrt(best);
+}
+/** Level, along the line, a little before the gate still to be flown. The mountain always starts after the last big bend. */
+export function rejoinPose(course,gateIndex){
+  const r=course?.rejoin;if(!r||!(gateIndex>=0)||gateIndex>=r.gates.length)return null;
+  const s=gateIndex>=r.finalFrom?r.finalStart:Math.max((r.gates[gateIndex-1]??0)+150,r.gates[gateIndex]-REJOIN.leadMetres);
+  const p=r.line.reduce((a,b)=>Math.abs(b.s-s)<Math.abs(a.s-s)?b:a);return {position:{x:p.x,y:p.y,z:p.z},heading:Math.atan2(p.hx,-p.hz),s:p.s};
+}
+/** Watches a running flight. Offered when well outside the valley, or when the next gate keeps falling behind. */
+export function createRejoinOffer(){
+  let off=0,away=0,last=null,gate=-1,shown=false;
+  const reset=()=>{off=away=0;last=null;gate=-1;shown=false;};
+  return {reset,
+    update(dt,state,course){
+      if(!course?.rejoin||!state||state.complete||state.grounded){reset();return false;}
+      if(!(dt>0))return shown;
+      const target=course.gates[state.activeGateIndex]?.center,distance=courseLineDistance(course,state.position);if(!target)return shown;
+      const range=Math.hypot(target.x-state.position.x,target.z-state.position.z);if(gate!==state.activeGateIndex){gate=state.activeGateIndex;last=null;away=0;}
+      off=distance>REJOIN.offDistance?off+dt:0;away=last!==null&&range>last?away+dt:0;last=range;
+      if(off>=REJOIN.offSeconds||away>=REJOIN.awaySeconds&&range>REJOIN.awayDistance)shown=true;else if(distance<REJOIN.backDistance&&away===0)shown=false;
+      return shown;
+    }};
+}

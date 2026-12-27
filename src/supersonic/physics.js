@@ -1,6 +1,7 @@
 import { createSupersonicProfile, supersonicFingerprint } from './profile.js';
 import { SUPERSONIC_COURSE, validateSupersonicCourse } from './course.js';
 import { assistedBank, assistedPitch } from './assist.js';
+import { REJOIN, rejoinPose } from './rejoin.js';
 import { gateCrossing, seaClearance, sweepSea, normalizeQuaternion, slerpQuaternion, rotateVector } from './gate-crossing.js';
 
 const EPS = 1e-10;
@@ -68,6 +69,19 @@ export function createSupersonicState(profile = createSupersonicProfile(), cours
     gateResults: course.gates.map((gate, index) => ({ id: gate.id, index, kind: gate.kind, passedAtSeconds: null, segmentSeconds: null,
       missCount: 0, afterburnerSeconds:0,afterburnerFuel:0, minimumCenterDistance: distance(course.start, gate.center), lastCrossingRadialDistance: null })),
   };
+}
+const timePenalty = (state, profile) => (state.missedGates ?? 0) * (profile.assist?.missPenaltySeconds ?? 0) + (state.rejoins ?? 0) * REJOIN.penaltySeconds;
+/** Same attempt, clock, gates and fuel; only the flight itself starts again from the course line. */
+export function rejoinSupersonic(previous, profile, course) {
+  const pose = !previous.complete && !previous.grounded && rejoinPose(course, previous.activeGateIndex); if (!pose) return previous;
+  const state = cloneState(previous), orientation = supersonicOrientation(pose.heading, 0, 0);
+  Object.assign(state, { position: pose.position, velocity: rotateVector({ x: 0, y: 0, z: -profile.startSpeed }, orientation), orientation, heading: pose.heading, pitch: 0, bank: 0, controlPitch: 0,
+    speed: profile.startSpeed, mach: profile.startSpeed / profile.speedOfSound, verticalSpeed: 0, yawRate: 0, throttle: .5, angleOfAttack: 0, recoveryAssist: 0, gLoad: 1,
+    supportAcceleration: { x: 0, y: profile.gravity, z: 0 }, crossingState: { sonicSide: 'subsonic' },
+    groundClearance: seaClearance(pose.position, orientation, profile.hull, surfaceLevel(course, pose.position, profile)), rejoins: (previous.rejoins ?? 0) + 1 });
+  Object.assign(state.afterburner, { active: false, needsRelease: true, burstSeconds: 0, autoHoldSeconds: 0, autoRequest: false });
+  const row = state.gateResults[state.activeGateIndex]; row.rejoins = (row.rejoins ?? 0) + 1; state.penaltySeconds = timePenalty(state, profile);
+  return state;
 }
 function cloneState(previous) {
   if (!finitePoint(previous?.position) || !finitePoint(previous?.velocity) || !Number.isFinite(previous?.simulationSeconds) || !Number.isFinite(previous?.speed)) throw new TypeError('finite supersonic state required');
@@ -294,7 +308,7 @@ export function advanceSupersonic(previous, rawInput, dt, profile, course) {
           row.missed = true; row.passedAtSeconds = endTime;
           row.segmentSeconds = endTime - (state.activeGateIndex ? state.gateResults[state.activeGateIndex - 1].passedAtSeconds : 0);
           state.missedGates = (state.missedGates ?? 0) + 1;
-          state.penaltySeconds = state.missedGates * profile.assist.missPenaltySeconds;
+          state.penaltySeconds = timePenalty(state, profile);
           state.activeGateIndex++; state.collected = Math.min(state.activeGateIndex, state.total);
           if (gate.kind === 'exit') { state.complete = true; state.terminal = { type: 'exit', missed: true, atSeconds: endTime, position: { ...to }, orientation: { ...orientation } }; stopAB(); }
           else if (state.collected === state.total) emit('exit-opened', endTime, to);

@@ -35,6 +35,8 @@ import {loadCourseChoice,saveCourseChoice} from './course-choice.js';
 import {STAGE_HALF_EXTENT} from './boundary.js';
 import {updateBoundaryPanel} from './boundary-panel.js';
 import {createTargetCapture} from './target-capture.js';
+import {createRejoinOffer,REJOIN} from './supersonic/rejoin.js';
+import {createRejoinPanel} from './rejoin-panel.js';
 import {updateGuidancePanel} from './guidance-panel.js';
 import { Quaternion, MathUtils } from 'three';
 import { CONTROL_LIMITS, orientationQuaternion, relativeAngles, compensationQuaternion, projectedTiltAngles, deviceTiltAngles, composeDevicePose, controlRates, advanceSpeed } from './controls.js';
@@ -118,6 +120,13 @@ function dailyMode(){return playMode==='flight'&&selectedCourse.id===DAILY_COURS
 function waveMode(){return selectedCourse.id===SONIC_WAVE_COURSE_ID||selectedCourse.id===DAILY_COURSE_ID;}
 function valleyMode(){return selectedCourse.id===SIERRA_VALLEY_COURSE_ID;}
 const targetCapture=createTargetCapture();
+const rejoinOffer=createRejoinOffer();let rejoinHold=0,rejoinOffered=false;
+const rejoinPanel=createRejoinPanel({root:app,onRejoin:rejoinCourse});
+/** The tilt reference stays as it is: the phone is often held far over at this moment. */
+function rejoinCourse(){
+  if(phase!=='running'||rejoinHold>0||!rejoinOffered||!stage?.rejoin?.())return;
+  approaches.jump();passbys.jump();rejoinOffer.reset();rejoinOffered=false;setThrottle(.5);rejoinHold=REJOIN.holdSeconds;
+}
 function canyonMode(){return selectedCourse.id===SIERRA4_COURSE_ID;}
 function sierra10Mode(){return isSierra10Course(selectedCourse);}
 function effectivePitchMode(){return sonicMode()?'angle':pitchMode;}
@@ -162,12 +171,12 @@ function dailyCard(course,bestSeconds){
     bestLabel:formatCourseTime(bestSeconds)+(medal?` · ${DAILY_MEDALS[medal]}`:'')+(streak?` · 連続${streak}日`:'')};
 }
 function missNotice(state,language){
-  const seconds=state.supersonic.penaltySeconds/state.supersonic.missedGates;
+  const seconds=state.supersonic.assist?.missPenaltySeconds??5;
   return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${selectedCourse.gates?.[state.collected]?.pointName??state.collected+1}`}`;
 }
 function sonicClearText(sonic){
-  const missed=sonic?.missedGates??0;const cleared=canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
-  return `${cleared}MISS ${missed}回で、タイムに${sonic.penaltySeconds}秒を加えました。`;
+  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0;const cleared=canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
+  return `${cleared}${[missed?`MISS ${missed}回`:'',rejoins?`コース復帰 ${rejoins}回`:''].filter(Boolean).join('と')}で、タイムに${sonic.penaltySeconds}秒を加えました。`;
 }
 function sonicReport(){
   const state=stage?.getStatus();if(!sonicMode()||!state?.supersonic)return null;
@@ -184,7 +193,7 @@ function makeStage(){
 }
 const radarNotice=$('radar-upgrade-notice'),radarAdjustments=$('flight-adjustments');let radarOfferSeen=false;
 $('setting-radarRange').closest('label').after(radarNotice);
-function resetRouteRecords(){wristRecord.reset();routeTiming.reset(selectedCourse.lights.length);approaches.reset(selectedCourse.lights.length);straights.reset(selectedCourse.abStraights);passbys.reset();courseTime=null;passScenery=null;passTargetId=null;passCandidates=[];}
+function resetRouteRecords(){rejoinHold=0;rejoinOffered=false;rejoinOffer.reset();wristRecord.reset();routeTiming.reset(selectedCourse.lights.length);approaches.reset(selectedCourse.lights.length);straights.reset(selectedCourse.abStraights);passbys.reset();courseTime=null;passScenery=null;passTargetId=null;passCandidates=[];}
 function resetRoute(){
   if(sonicMode()){stage.reset({supersonicSettings:sonicPanel.getSettings()});sonicActivity.begin(stage.getStatus().supersonic);}else stage.reset();
   afterburnerSession.beginLeg();resetRouteRecords();exitNoticeUntil=0;
@@ -1107,7 +1116,10 @@ function frame(now) {
   // Keep both movement and active-time records at the actual start boundary.
   const clock=flowEnabled||sonicMode()?advanceFrameClock(previousFrame,now):null;
   const rawDt=clock?Math.max(0,(clock.time-previousFrame)/1000):null;
-  const dt = sonicMode()?rawDt:clock?clock.dt:Math.min((now - previousFrame) / 1000, 0.05);
+  const frameDt = sonicMode()?rawDt:clock?clock.dt:Math.min((now - previousFrame) / 1000, 0.05);
+  // After a return to the course the flight, its clock and its records wait; tilt readings go on.
+  const rejoining=rejoinHold>0&&phase==='running',dt=rejoining?0:frameDt;
+  if(rejoining)rejoinHold=Math.max(0,rejoinHold-frameDt);
   if(clock)now=clock.time;
   previousFrame = now;
   if (stage) {
@@ -1152,6 +1164,7 @@ function frame(now) {
     }
     const state = stage.getStatus();
     if(state.supersonic)sonicPanel.observeEvents(state,{phase,now});
+    if(rejoining)activeFrameAt=now;
     let activeSeconds=wasRunning?Math.max(0,(now-activeFrameAt)/1000):0;
     if(wasRunning&&state.supersonic){ghostRecorder.add(state.supersonic);sonicActivity.advance(activeSeconds,state.supersonic);activeSeconds=Math.max(0,activeSeconds-(state.supersonic.timing?.terminalRemainder??0));}
     if(wasRunning){
@@ -1185,7 +1198,7 @@ function frame(now) {
       feedback.event('clear');
       dialog({ title: '出口に到着しました', description: sonicMode()?sonicClearText(state.supersonic):playMode === 'flight' ? `${state.total}つの光を集めて飛行クリア。傾きとスロットルは操作しやすかったですか？` : `${state.total}つの光を集めて、探索クリア。傾きと回転は操作しやすかったですか？`, note: '楽な持ち方に戻してから、もう一度試せます。', action: 'もう一度遊ぶ' });
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'clear', flightSession.lastLegSnapshot()));
-      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)+ghostText}:state.supersonic?.missedGates||ghostText?{description:sonicClearText(state.supersonic)+ghostText}:{})});
+      flowCoordinator?.result({newBest:courseTime?.newBest===true,...(dailyMode()&&courseTime?{description:dailyClearText(state.supersonic)+ghostText}:state.supersonic?.missedGates||state.supersonic?.rejoins||ghostText?{description:sonicClearText(state.supersonic)+ghostText}:{})});
     }
     if (state.grounded && phase === 'running') {
       let description = '地面まで0mで接触しました。';
@@ -1205,9 +1218,11 @@ function frame(now) {
       flowCoordinator?.result(sonicMode()?{title:sierra10Mode()?'地面に接触しました':'海面に接触しました',description}:undefined);
     }
     updateHud(now, state);
+    rejoinOffered=wasRunning&&phase==='running'&&playMode==='flight'&&rejoinOffer.update(dt,state.supersonic??null,selectedCourse);
+    rejoinPanel.update({offered:rejoinOffered,hold:phase==='running'?rejoinHold:0});
     const captured=playMode==='flight'&&phase==='running'?targetCapture.update(state,`${state.attemptId??''}:${selectedCourse.id}:${state.collected}`):(targetCapture.reset(),false);
     updateCockpitObjective(state,playMode==='flight'&&cameraMode==='cockpit'&&phase==='running',{language:phase==='running'?flightPanel.getSettings().hudLanguage:'ja',captured});
-    const sonicObstacles=[...(state.supersonic?sonicPanel.getObstacleRects():[]),...(instrumentHud?.obstacles()??[])];
+    const sonicObstacles=[...(state.supersonic?sonicPanel.getObstacleRects():[]),...(instrumentHud?.obstacles()??[]),...rejoinPanel.obstacle()];
     const guidance=updateGuidancePanel(state,{phase,camera:cameraMode,settings:flightPanel.getSettings(),now,dt,extraObstacles:sonicObstacles,captured});
     updateBoundaryPanel(state,{phase,settings:flightPanel.getSettings(),extraObstacles:sonicObstacles});
     feedback.update(state,angles,inputMode,flightSteering,now,{enabled:phase==='running'&&playMode==='flight'&&flightPanel.getSettings().audioGuidance,bearingDeg:guidance?.bearingDeg});

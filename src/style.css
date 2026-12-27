@@ -189,3 +189,9 @@
  .app[data-start-flow=legacy][data-play-mode=flight] .intro-card #start-button{grid-column:1}
  .app[data-start-flow=legacy][data-play-mode=flight] .intro-card #practice-button{grid-column:2}
 }
+
+#rejoin-button{position:absolute;z-index:5;min-width:176px;min-height:48px;padding:7px 18px;border:2px solid #ffd83d;border-radius:12px;background:#17323fee;color:#fff;display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:auto;touch-action:manipulation;box-shadow:0 3px 12px #102a3866}
+#rejoin-button strong{font-size:16px}#rejoin-button span{font-size:14px;font-weight:700;color:#8a4b00}
+#rejoin-count{position:absolute;z-index:5;left:50%;top:33%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:0;padding:4px 18px 8px;border-radius:14px;background:#17323fb8;color:#fff;pointer-events:none;text-align:center}
+#rejoin-count strong{font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums}#rejoin-count span{font-size:12px;white-space:nowrap}
+#rejoin-button[hidden],#rejoin-count[hidden]{display:none}

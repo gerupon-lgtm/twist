@@ -1,6 +1,6 @@
 import {createSupersonicProfile} from './profile.js';
 import {SUPERSONIC_COURSE} from './course.js';
-import {createSupersonicState,advanceSupersonic} from './physics.js';
+import {createSupersonicState,advanceSupersonic,rejoinSupersonic} from './physics.js';
 import {createSupersonicRenderer} from './renderer.js';
 import {sampleGhost,ghostTrail} from './ghost.js';
 import {assistTurnG} from './assist.js';
@@ -116,6 +116,8 @@ export function createSupersonicStageAdapter(renderer,{course=SUPERSONIC_COURSE,
   clearFrame();draw();
   return {resize:renderer.resize,update,getStatus,reset,launchFlight(){if(disposed||state.complete||state.grounded)return;running=true;clearFrame();draw();},
     setVisibility:renderer.setVisibility,setGroundPatternStrength:renderer.setGroundPatternStrength,getPassObjects:renderer.getPassObjects,setDisplay:renderer.setDisplay,setCameraMode:renderer.setCameraMode,
+    /** Puts a running flight back on the course line. False where the course has none or the flight is over. */
+    rejoin(){if(disposed||!running)return false;const next=rejoinSupersonic(state,profile,course);if(next===state)return false;state=next;clearFrame();draw();renderer.resetDisplayRotation();draw();return true;},
     /** Display only: a recorded flight replayed at this attempt's flight time. */
     setGhost(value){if(disposed)return;ghost=value??null;draw();},
     resetDisplayRotation:renderer.resetDisplayRotation,getRenderDiagnostics:()=>renderer.snapshot(),

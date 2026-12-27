@@ -24,6 +24,7 @@ export function createPassByTracker(){
       if(!candidates.length||elapsed-lastEvent<.3)return [];
       candidates.sort((a,b)=>a.distance-b.distance);lastEvent=elapsed;count++;return [candidates[0]];
     },
+    jump(){previous=null;},
     snapshot:()=>({count}),
   };
 }

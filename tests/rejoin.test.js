@@ -1,0 +1,19 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {SIERRA4_COURSE as course,sierra4HeightAt} from '../src/courses/sierra4.js';import {SIERRA10_COURSE} from '../src/courses/sierra10.js';import {createSupersonicProfile} from '../src/supersonic/profile.js';
+import {createSupersonicState,advanceSupersonic,rejoinSupersonic} from '../src/supersonic/physics.js';import {supersonicIntent} from '../src/supersonic/intent.js';import {REJOIN,rejoinPose,createRejoinOffer} from '../src/supersonic/rejoin.js';import {ghostSplits} from '../src/supersonic/ghost.js';import {createSierra4Pilot} from './helpers/sierra4-pilot.js';
+const profile=mode=>createSupersonicProfile({controlMode:mode},course);
+function fly(p,s,{throttle=.5,seconds=260,offer=null,pilot=createSierra4Pilot(p,{throttle})}={}){let offered=0;const end=s.simulationSeconds+seconds;while(!s.complete&&!s.grounded&&s.simulationSeconds<end){const c=pilot(s);s=advanceSupersonic(s,{...supersonicIntent({pitch:0,steer:c.steerDegrees,twist:0},{effectiveSettings:p.effectiveSettings,throttle:throttle??c.throttle}),pitchDemandRadians:c.pitchShare*15*.35*Math.PI/180,afterburnerRequested:c.afterburner},1/60,p,course).state;if(offer?.update(1/60,s,course))offered++;}return {s,offered};}
+/** The pilot helper walks its line forward only, so let it find the place first. */
+const seek=(p,s)=>{const pilot=createSierra4Pilot(p,{throttle:.5});for(let i=0;i<60;i++)pilot({...s});return pilot;};
+test('every gate has a level, clear place to come back to, before the gate',()=>{course.gates.forEach((g,i)=>{const pose=rejoinPose(course,i);assert.ok(pose.position.y-sierra4HeightAt(pose.position.x,pose.position.z)>45,g.pointName);
+  const dx=g.center.x-pose.position.x,dz=g.center.z-pose.position.z;assert.ok(dx*Math.sin(pose.heading)-dz*Math.cos(pose.heading)>0,g.pointName);});assert.equal(rejoinPose(SIERRA10_COURSE,1),null);});
+for(const mode of ['assist','expert'])test(`coming back works from every gate (${mode})`,()=>{const p=profile(mode);for(let i=0;i<course.gates.length;i++){
+  let s={...createSupersonicState(p,course),activeGateIndex:i,collected:Math.min(i,13)};s.gateResults.slice(0,i).forEach(r=>{r.passedAtSeconds=0;r.segmentSeconds=0;});
+  s=rejoinSupersonic(s,p,course);const {s:end}=fly(p,s,{seconds:i>=12?20:12,pilot:seek(p,s)});assert.equal(end.grounded,false,course.gates[i].pointName);assert.ok(end.complete||end.activeGateIndex>i,course.gates[i].pointName);}});
+test('time is charged once per return, together with misses, and the attempt goes on',()=>{const p=profile('assist');let s=createSupersonicState(p,course,{attemptId:7});s={...fly(p,s,{seconds:20}).s,missedGates:2};const before=s;
+  s=rejoinSupersonic(s,p,course);assert.equal(s.penaltySeconds,2*5+10);assert.equal(s.attemptId,7);assert.equal(s.simulationSeconds,before.simulationSeconds);assert.equal(s.activeGateIndex,before.activeGateIndex);assert.equal(s.afterburner.fuel,before.afterburner.fuel);assert.equal(before.rejoins,undefined);
+  s=rejoinSupersonic(s,p,course);assert.equal(s.penaltySeconds,30);const row=s.gateResults[s.activeGateIndex];row.passedAtSeconds=30;assert.equal(ghostSplits(s)[s.activeGateIndex],30+2*REJOIN.penaltySeconds);
+  assert.equal(rejoinSupersonic({...s,grounded:true},p,course).rejoins,2);});
+test('good flights are never offered a return, a lost one soon is',()=>{for(const o of [{throttle:.5},{throttle:1}]){const p=profile('assist'),{s,offered}=fly(p,createSupersonicState(p,course),{...o,offer:createRejoinOffer()});assert.equal(s.complete,true);assert.equal(offered,0);}
+  const offer=createRejoinOffer(),far={activeGateIndex:12,position:{x:9000,y:900,z:-26000}};let t=0;while(!offer.update(.1,far,course)&&t<5)t+=.1;assert.ok(t<2);
+  const near=rejoinPose(course,12).position;offer.update(.1,{...far,position:near},course);assert.equal(offer.update(.1,{...far,position:{...near,x:near.x-30}},course),false);});

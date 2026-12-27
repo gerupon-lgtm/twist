@@ -114,6 +114,8 @@ export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',ca
  sourcePoints:source.map(p=>({...p})),coordinateTransform:{id:'sierra4-equirectangular-v1',horizontalDivisor:DIVISOR,verticalDivisor:DIVISOR,heightDatum:DATUM,gateHeightOffset:FLIGHT_HEIGHT,center:centre},
  /** The bending line for maps; gate entries carry their order. */
  previewLine:[...line.filter((p,i)=>i%8===0&&p.s<goal.s-200).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,s:p.s})),...passes.map((m,i)=>({...gates[i].center,s:m.s,gate:i}))].sort((a,b)=>a.s-b.s),
+ /** Where a lost pilot may be put back: the line itself, and for the mountain the straight after the last bend. */
+ rejoin:{line:line.filter(p=>p.s<=goal.s).map(p=>({x:p.x,y:profileAt(p.s).floor+FLIGHT_HEIGHT,z:p.z,hx:p.hx,hz:p.hz,s:p.s})),gates:passes.map(m=>m.s),finalFrom:gates.length-2,finalStart:summit.s-(LOOP-arc(corners.length-1).tangent)+50},
  routeLength:goal.s,routeMarks:line.filter((_,i)=>i%14===7&&line[i].s<summit.s-800).map(p=>{const w=profileAt(p.s).width[0];return {x:p.x,z:p.z,right:{x:-p.hz,z:p.hx},offset:w+45};}),
  flightProfile:SIERRA4_FLIGHT_PROFILE,surface:SIERRA4_SURFACE,
  arena:{id:'sierra4',halfExtent:24000,width:48000,depth:48000,seaLevel:0,maxAltitude:3000,minHeight:0,maxHeight:3000,bounds:{minX:-24000,maxX:24000,minZ:-24000,maxZ:24000},landmarks:[]},

@@ -1,3 +1,4 @@
+import {REJOIN} from './rejoin.js';
 export const GHOST_KEY='twist.ghosts.v1',GHOST_SETTINGS_KEY='twist.ghost-settings.v1';
 const STEP=.2,KEEP=12,WIDTH=8,MAX_SAMPLES=6000;
 const finitePoint=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
@@ -21,7 +22,7 @@ export function createGhostRecorder(){
 }
 export function ghostSplits(state){
   let penalty=0;const each=state?.assist?.missPenaltySeconds??5;
-  return (state?.gateResults??[]).map(gate=>{if(gate.missed)penalty+=each;return Number.isFinite(gate.passedAtSeconds)?Math.round((gate.passedAtSeconds+penalty)*1000)/1000:null;});
+  return (state?.gateResults??[]).map(gate=>{if(gate.missed)penalty+=each;penalty+=(gate.rejoins??0)*REJOIN.penaltySeconds;return Number.isFinite(gate.passedAtSeconds)?Math.round((gate.passedAtSeconds+penalty)*1000)/1000:null;});
 }
 const validGhost=g=>g&&Number.isFinite(g.seconds)&&g.seconds>0&&Array.isArray(g.splits)&&Array.isArray(g.samples)&&g.samples.length>=2*WIDTH&&g.samples.length%WIDTH===0&&g.samples.every(Number.isFinite);
 export function createGhostStore(storage){

@@ -105,7 +105,7 @@ export function updateCockpitHud(state, active, layout = layoutCockpitHud(active
     : compassY+(!$('cockpit-exit-notice').hidden?98:$('cockpit-target-height').hidden?38:70);
   const low = Math.max(top+20,powerY-8);
   let clip = `M${left},${top}H${right}V${low}H${left}Z`;
-  const masks=[$('start-flow-view-button'),$('target-edge-marker'),$('practice-panel')];
+  const masks=[$('start-flow-view-button'),$('target-edge-marker'),$('rejoin-button'),$('practice-panel')];
   if(managed)masks.push($('radar'),...document.querySelectorAll('#flight-instruments .instrument-slot'));
   if(layout.sideControls)masks.push($('bottom-panel'));
   for(const marker of masks.filter(e=>e&&!e.hidden&&e.getClientRects().length)) {

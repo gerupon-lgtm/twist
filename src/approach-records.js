@@ -32,6 +32,8 @@ export function createApproachRecords(count=3){
       }else observe(index,position,position,target,state.complete===true);
       previous={index,position,target};finished=state.complete===true;
     },
+    /** The next position does not follow from the last one. */
+    jump(){previous=null;},
     snapshot:()=>rows.map(({visiting,...record})=>({...record})),
   };
 }
