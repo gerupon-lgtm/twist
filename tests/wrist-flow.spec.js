@@ -204,3 +204,10 @@ test('exploration keeps its original body-relative control regardless of the rem
   for(const axis of ['x','y','z']){expect(outputs[1].position[axis]).toBeCloseTo(outputs[0].position[axis],6);expect(outputs[1].velocity[axis]).toBeCloseTo(outputs[0].velocity[axis],6);}
   await mkdir('.cache',{recursive:true});await writeFile(`.cache/v${APP_VERSION.replaceAll('.','')}-wrist-exploration-timing.json`,JSON.stringify({outputs,timings},null,2));
 });
+
+test('a first visit starts and stays with wrist, an earlier player without a choice stays with tilt',async({page})=>{
+  const steering=()=>page.locator('#app').getAttribute('data-flight-steering'),stored=()=>page.evaluate(()=>localStorage.getItem('twist.steering.v1'));
+  await page.goto('/');await expect.poll(steering).toBe('wrist');expect(JSON.parse(await stored()).mode).toBe('wrist');
+  await page.evaluate(()=>localStorage.setItem('twist.start-flow.v1',JSON.stringify({tutorialSeen:true,inputMethod:'sensor',camera:'overlay'})));await page.reload();await expect.poll(steering).toBe('wrist');
+  await page.evaluate(()=>localStorage.removeItem('twist.steering.v1'));await page.reload();await expect.poll(steering).toBe('tilt');expect(await stored()).toBeNull();
+});

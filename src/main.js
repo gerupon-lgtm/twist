@@ -97,6 +97,8 @@ if(playMode==='explore'&&isSupersonicCourse(selectedCourse))selectedCourse=getCo
 let visibility = normalizeVisibility(new URLSearchParams(location.search).get('view'));
 // URL names stay compatible: tilt = ひねる (raise/lower phone sides), twist = 回す (in-plane turn).
 const steeringChoice=readSteeringChoice(courseStorage,flowParameters.get('steer'));
+// Kept at once, so that the first flight does not turn a new player into an earlier one.
+if(steeringChoice.persist)saveSteeringChoice(courseStorage,steeringChoice.mode);
 let flightSteering = steeringChoice.mode;
 let wristReference=null;const wristRecord=createWristRecord();
 let pitchMode = new URLSearchParams(location.search).get('pitch') === 'rate' ? 'rate' : 'angle';

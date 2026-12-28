@@ -18,17 +18,22 @@ export function wristSteeringDemand(angle,settings,sensitivity=1){
   const linear=Math.sign(angle)*clamp((Math.abs(angle)-config.steerWristDeadzone)/(config.maxSteerWrist-config.steerWristDeadzone)*gain,0,1);
   return Math.sign(linear)*Math.abs(linear)**config.steerCurve;
 }
-/** Valid URL > explicit saved choice > legacy tilt default. Reading never writes. */
-export function resolveSteeringChoice({urlMode,storedMode}={}){
+/** Valid URL > explicit saved choice > what this player already flies with (tilt) > wrist for a first visit. Reading never writes. */
+export function resolveSteeringChoice({urlMode,storedMode,played=false}={}){
   const valid=value=>['tilt','twist','wrist'].includes(value);
-  return Object.freeze(valid(urlMode)?{mode:urlMode,source:'url',persist:false}:valid(storedMode)?{mode:storedMode,source:'saved',persist:false}:{mode:'tilt',source:'default',persist:false});
+  return Object.freeze(valid(urlMode)?{mode:urlMode,source:'url',persist:false}:valid(storedMode)?{mode:storedMode,source:'saved',persist:false}:played?{mode:'tilt',source:'default',persist:false}:{mode:'wrist',source:'first',persist:true});
 }
 
 // Integration helpers. Loading preferences is read-only; no migration is run.
 export const STEERING_PREFERENCE_KEY='twist.steering.v1';
+/** Someone who flew before wrist became the first choice, without ever picking a mode, keeps the mode they know. */
+export function hasPlayedBefore(storage){
+  try{if(['twist.course-bests.v1','twist.supersonic-bests.v1','twist.daily.v1','twist.ghosts.v1'].some(key=>storage?.getItem(key)))return true;
+    return JSON.parse(storage?.getItem('twist.start-flow.v1')??'null')?.tutorialSeen===true;}catch{return false;}
+}
 export function readSteeringChoice(storage,urlMode){
   let raw;try{raw=JSON.parse(storage?.getItem(STEERING_PREFERENCE_KEY)??'null');}catch{}
-  return resolveSteeringChoice({urlMode,storedMode:typeof raw==='string'?raw:raw?.mode});
+  return resolveSteeringChoice({urlMode,storedMode:typeof raw==='string'?raw:raw?.mode,played:hasPlayedBefore(storage)});
 }
 export function saveSteeringChoice(storage,mode){
   if(!['tilt','twist','wrist'].includes(mode))return false;

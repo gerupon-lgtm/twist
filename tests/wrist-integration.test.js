@@ -20,7 +20,7 @@ test('URL wins only for this visit and explicit selection is the sole persistenc
   for(const old of ['tilt','twist']){const s=store({[STEERING_PREFERENCE_KEY]:JSON.stringify({version:1,mode:old})});
     assert.equal(readSteeringChoice(s,'wrist').mode,'wrist');assert.equal(readSteeringChoice(s,null).mode,old);assert.equal(s.writes.length,0);
     assert.equal(saveSteeringChoice(s,'wrist'),true);assert.equal(readSteeringChoice(s,null).mode,'wrist');assert.equal(s.writes.length,1);}
-  assert.equal(saveSteeringChoice(store(),'unknown'),false);assert.equal(readSteeringChoice({getItem(){throw Error();}}).mode,'tilt');
+  assert.equal(saveSteeringChoice(store(),'unknown'),false);assert.equal(readSteeringChoice({getItem(){throw Error();}}).mode,'wrist');
   assert.equal(saveSteeringChoice({setItem(){throw Error();}},'wrist'),false);
 });
 test('tilt and twist commands remain the original numbers in rate and angle branches',()=>{
@@ -53,4 +53,10 @@ test('wrist range is per calibration, reset per attempt, source truthful and rep
   const snapshot=record.snapshot(),report=flightReport({steer:'wrist',input:{wrist:snapshot}});snapshot.calibrations[0].calibration.axisWorld.y=8;
   assert.equal(report.input.wrist.calibrations[0].calibration.axisWorld.y,1);assert.equal(report.input.wrist.calibrations[0].angleRangeDegrees,15);assert.equal(report.input.wrist.angleRangeDegrees,0);assert.equal(report.input.wrist.source,'virtual-practice');
   record.reset();assert.equal(record.snapshot().calibrations.length,0);assert.equal(record.snapshot().calibration,null);
+});
+test('only a first visit starts with wrist; anyone who flew before without choosing keeps tilt',()=>{
+  const first=store();assert.deepEqual({...readSteeringChoice(first,null)},{mode:'wrist',source:'first',persist:true});assert.equal(first.writes.length,0);
+  assert.equal(readSteeringChoice(store({'twist.start-flow.v1':'{"tutorialSeen":false}'}),null).mode,'wrist');
+  for(const seen of [{'twist.start-flow.v1':'{"tutorialSeen":true}'},{'twist.course-bests.v1':'{}'},{'twist.supersonic-bests.v1':'{}'},{'twist.daily.v1':'{}'},{'twist.ghosts.v1':'{}'}])assert.equal(readSteeringChoice(store(seen),null).mode,'tilt');
+  assert.equal(readSteeringChoice(store({[STEERING_PREFERENCE_KEY]:'{"version":1,"mode":"wrist"}','twist.start-flow.v1':'{"tutorialSeen":true}'}),null).mode,'wrist');
 });

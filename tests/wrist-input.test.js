@@ -18,10 +18,11 @@ test('normalized bounds never allow a zero denominator and presets require expli
   assert.deepEqual(WRIST_SENSITIVITY_PRESETS,{calm:25,normal:15,agile:12});
 });
 test('a valid explicit URL wins, otherwise an old saved choice wins and reads never request persistence',()=>{
-  assert.deepEqual(resolveSteeringChoice(),{mode:'tilt',source:'default',persist:false});
+  assert.deepEqual(resolveSteeringChoice(),{mode:'wrist',source:'first',persist:true});
   assert.deepEqual(resolveSteeringChoice({storedMode:'twist'}),{mode:'twist',source:'saved',persist:false});
   assert.deepEqual(resolveSteeringChoice({urlMode:'wrist',storedMode:'tilt'}),{mode:'wrist',source:'url',persist:false});
   assert.deepEqual(resolveSteeringChoice({urlMode:'tilt',storedMode:'wrist'}),{mode:'tilt',source:'url',persist:false});
   assert.deepEqual(resolveSteeringChoice({urlMode:'unknown',storedMode:'twist'}),{mode:'twist',source:'saved',persist:false});
-  assert.deepEqual(resolveSteeringChoice({storedMode:'unknown'}),{mode:'tilt',source:'default',persist:false});
+  assert.deepEqual(resolveSteeringChoice({storedMode:'unknown',played:true}),{mode:'tilt',source:'default',persist:false});
+  assert.deepEqual(resolveSteeringChoice({storedMode:'tilt'}),{mode:'tilt',source:'saved',persist:false});
 });
