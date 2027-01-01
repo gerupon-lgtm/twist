@@ -6,4 +6,4 @@ export function courseRadarRange(course,savedRange){return isSierra10Course(cour
 export function courseStageDimensions(course){
  const p=resolveCourseWorldProfile(course);return p?{halfExtent:p.halfExtent,width:p.bounds.maxX-p.bounds.minX,depth:p.bounds.maxZ-p.bounds.minZ,minHeight:p.minFlightHeight,maxHeight:p.maxHeight,bounds:{...p.bounds}}:null;
 }
-export function courseRecordMetadata(course){return course?.id===SIERRA_COURSE_ID||isSierra10Course(course)?{pointNames:[...course.pointNames],sourcePoints:course.sourcePoints.map(p=>({...p})),coordinateTransform:structuredClone(course.coordinateTransform),surface:course.surface?.kind??'flat',estimatedGeography:true}:null;}
+export function courseRecordMetadata(course){return course?.category==='canyon-stage'?{pointNames:[...course.pointNames],surface:course.surface.kind,estimatedGeography:false}:course?.id===SIERRA_COURSE_ID||isSierra10Course(course)?{pointNames:[...course.pointNames],sourcePoints:course.sourcePoints.map(p=>({...p})),coordinateTransform:structuredClone(course.coordinateTransform),surface:course.surface?.kind??'flat',estimatedGeography:true}:null;}

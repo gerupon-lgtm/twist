@@ -1,3 +1,4 @@
+import {getStageCourse} from './courses/stages.js';
 import './briefing.css';
 import {APP_VERSION} from './version.js';
 import {BRIEFING_DRAW_SECONDS,briefingProgress,createBriefingModel,crowdedMarks,fitBriefingMap,briefingGridPath} from './briefing-model.js';
@@ -205,7 +206,7 @@ export function createBriefingPanel({root=document.getElementById('app'),onClose
         observationSession:++briefingObservationSession,signalOpened:false,signalPoints:null,
         reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true};
       element.querySelector('.briefing-course-name').textContent=model.name;element.dataset.origin=active.origin;
-      element.querySelector('.briefing-course-intro').textContent=introductions[model.id]??'道筋と高さを確かめて、番号順に出口へ。';
+      element.querySelector('.briefing-course-intro').textContent=getStageCourse(model.id)?.texts.briefing??introductions[model.id]??'道筋と高さを確かめて、番号順に出口へ。';
       const heights=model.route.map(item=>item.height),minimum=Math.min(...heights),maximum=Math.max(...heights);
       element.querySelector('.briefing-route-facts').textContent=`${model.targets.length} TGT　ALT ${minimum===maximum?`${minimum}m`:`${minimum}–${maximum}m`}`;
       element.dataset.course=model.id;element.dataset.targetCount=String(model.targets.length);element.hidden=false;fillLegend();render();

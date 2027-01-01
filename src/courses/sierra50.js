@@ -63,8 +63,8 @@ export const SIERRA_COURSE=freeze({id:SIERRA_COURSE_ID,name:'シエラ縦断（1
 
 /** One common optional metadata seam for stage, HUD, preview and recording. */
 export function sierraPointMetadata(course,targetIndex){
- const last=course?.id==='sierra4'?course.lights.length:6;
- if(![SIERRA_COURSE_ID,'sierra10','sierra-valley','sierra4'].includes(course?.id)||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>last)return null;
+ const drawn=course?.category==='canyon-stage',last=drawn||course?.id==='sierra4'?course.lights.length:6;
+ if(!drawn&&![SIERRA_COURSE_ID,'sierra10','sierra-valley','sierra4'].includes(course?.id)||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>last)return null;
  const exit=targetIndex===last,pointName=course.pointNames?.[targetIndex];if(typeof pointName!=='string'||pointName===String(targetIndex+1))return null;
  return freeze({pointName,kind:exit?'exit':'target',number:exit?null:targetIndex+1,label:exit?`EXIT · ${pointName}`:`TGT ${targetIndex+1} · ${pointName}`});
 }

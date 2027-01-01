@@ -136,7 +136,7 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     view.hidden=step!=='play'||settings.mode==='explore'||settings.camera==='overlay';
     const pauseCamera=$('start-flow-pause-camera');pauseCamera.hidden=settings.camera==='overlay';pauseCamera.querySelector('[data-flow-value=overlay]').hidden=true;
     $('start-flow-course-cards').querySelectorAll('[data-course-id]').forEach(element=>element.setAttribute('aria-pressed',String(element.dataset.courseId===selectedCourseId)));
-    if(step==='courses')renderSelectedCourse();
+    if(step==='courses'){renderSelectedCourse();showSelectedCard();}
     refreshPlayControls();
   }
   const courseDetail=card=>card.detail??`光${card.targetCount??''}個${card.timeHint?` · ${card.timeHint}`:''}`;
@@ -160,8 +160,10 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     if(typeof preview==='string')picture.innerHTML=preview;else if(preview?.cloneNode)picture.append(preview.cloneNode(true));
     picture.dataset.previewMode=mode;if(mode==='factory'){picture.dataset.previewWidth=String(width);picture.dataset.previewHeight=String(height);}else{delete picture.dataset.previewWidth;delete picture.dataset.previewHeight;}
   }
+  /** The list may scroll; opening it always shows where the chosen course stands. */
+  function showSelectedCard(){const list=$('start-flow-course-cards'),card=list.querySelector('[aria-pressed=true]');if(!card||list.scrollHeight<=list.clientHeight+1)return;const a=list.getBoundingClientRect(),b=card.getBoundingClientRect();if(b.top<a.top||b.bottom>a.bottom)list.scrollTop+=b.top-a.top-(a.height-b.height)/2;}
   function setCourses(value=[]){
-    cards=Array.isArray(value)?value:[];renderedCourse=null;const list=$('start-flow-course-cards'),focusedCourse=list.contains(document.activeElement)?document.activeElement.dataset.courseId:null;let replacementFocus=null;list.replaceChildren();list.dataset.courseCount=String(cards.length);
+    cards=Array.isArray(value)?value:[];renderedCourse=null;const list=$('start-flow-course-cards'),focusedCourse=list.contains(document.activeElement)?document.activeElement.dataset.courseId:null;let replacementFocus=null;const scrolled=list.scrollTop;list.replaceChildren();list.dataset.courseCount=String(cards.length);
     for(const card of cards){
       const element=document.createElement('button');element.type='button';element.className='flow-course-card';element.dataset.flowAction='course-select';element.dataset.courseId=card.id;element.setAttribute('aria-pressed',String(card.id===selectedCourseId));
       const description=document.createElement('span');description.className='flow-course-description';
@@ -172,6 +174,7 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     }
     renderSelectedCourse();
     replacementFocus?.focus({preventScroll:true});
+    list.scrollTop=scrolled;showSelectedCard();
   }
   function show(next,data={}){
     const changed=step!==next;step=next;root.dataset.step=next;app.dataset.startStep=next;
@@ -180,6 +183,7 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     if(next==='play'||next==='briefing'){root.hidden=true;view.hidden=next!=='play'||settings.mode==='explore'||settings.camera==='overlay';if(next==='play'&&changed&&settings.inputMethod==='practice')$('practice-panel').open=true;refreshPlayControls();return;}
     root.hidden=false;view.hidden=true;
     for(const element of root.querySelectorAll('[data-flow-screen]'))element.hidden=element.dataset.flowScreen!==next;
+    if(next==='courses'&&changed)requestAnimationFrame(showSelectedCard);
     if(next==='courses')renderSelectedCourse();
     const screen=root.querySelector(`[data-flow-screen="${next}"]`);if(screen?.getAttribute('aria-labelledby'))root.setAttribute('aria-labelledby',screen.getAttribute('aria-labelledby'));
     if(next==='title'){text('start-flow-version',data.version?`v${String(data.version).replace(/^v/,'')}`:document.querySelector('.version b')?.textContent??'');$('start-flow-start').disabled=Boolean(data.loading||data.disabled);text('start-flow-start',data.loading?'準備しています…':'はじめる');}

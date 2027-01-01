@@ -17,6 +17,7 @@ import {viewportInsets} from './viewport-insets.js';
 import {getCourse,COURSE_CRITERIA,NORMAL_COURSE_IDS,ORDINARY_COURSE_IDS,PLAYABLE_COURSE_IDS,isSupersonicCourse} from './course-catalog.js';
 import {courseStageDimensions,courseRecordMetadata,courseRadarRange} from './course-world-profile.js';
 import {SIERRA_COURSE_ID,withSierraSegmentLabels} from './courses/sierra50.js';
+import {STAGE_COURSE_IDS,isStageCourse} from './courses/stages.js';
 import {SIERRA10_COURSE_ID,SIERRA_VALLEY_COURSE_ID,SIERRA4_COURSE_ID,isSierra10Course} from './courses/sierra10.js';
 import {SONIC_WAVE_COURSE_ID} from './courses/sonic-wave.js';
 import {DAILY_COURSE_ID,dailyDateKey,dailyDateLabel} from './courses/daily.js';
@@ -132,6 +133,7 @@ function rejoinCourse(){
 function waitOnCourse(){approaches.jump();passbys.jump();rejoinOffer.reset();rejoinOffered=false;setThrottle(.5);rejoinHold=REJOIN.holdSeconds;}
 /** Courses with a way back go on after a crash. A pause in that moment settles it first, so no flight is resumed on the ground. */
 function settleCrash(){if(!crashHold)return;crashHold=0;if(stage?.rejoin?.()){afterCrash=true;waitOnCourse();}}
+function stageMode(){return isStageCourse(selectedCourse);}
 function canyonMode(){return selectedCourse.id===SIERRA4_COURSE_ID;}
 function sierra10Mode(){return isSierra10Course(selectedCourse);}
 function effectivePitchMode(){return sonicMode()?'angle':pitchMode;}
@@ -180,7 +182,7 @@ function missNotice(state,language){
   return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${selectedCourse.gates?.[state.collected]?.pointName??state.collected+1}`}`;
 }
 function sonicClearText(sonic){
-  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0,crashes=sonic?.crashes??0;const cleared=canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
+  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0,crashes=sonic?.crashes??0;const cleared=stageMode()?selectedCourse.texts.cleared:canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
   return `${cleared}${[missed?`MISS ${missed}回`:'',crashes?`墜落 ${crashes}回`:'',rejoins>crashes?`コース復帰 ${rejoins-crashes}回`:''].filter(Boolean).join('、')}で、タイムに${sonic.penaltySeconds}秒を加えました。`;
 }
 function sonicReport(){
@@ -281,11 +283,11 @@ function setPhase(next) {
   renderRadarUpgrade();
 }
 
-const modeNote = () => canyonMode()?'角度方式で操縦します。出力50%・300m/sで出発。100%で約マッハ1、ABは最高マッハ1.5。大きな曲がりの前では出力を緩めます。':sierra10Mode()?'角度方式で操縦します。出力50%・150m/sで出発。ABは300m/sまで、9Gの旋回と有限の燃料ゲージを使います。':sonicMode()?'角度方式で操縦します。出力50%・200m/sで出発し、右端の先へ出力を動かすとAB。再開は慣性を保ちます。':playMode === 'flight'
+const modeNote = () => stageMode()?'角度方式で操縦します。出力50%・300m/sで出発し、そのままで約マッハ1.15。出力を上げるとマッハ1.5まで伸びます。':canyonMode()?'角度方式で操縦します。出力50%・300m/sで出発。100%で約マッハ1、ABは最高マッハ1.5。大きな曲がりの前では出力を緩めます。':sierra10Mode()?'角度方式で操縦します。出力50%・150m/sで出発。ABは300m/sまで、9Gの旋回と有限の燃料ゲージを使います。':sonicMode()?'角度方式で操縦します。出力50%・200m/sで出発し、右端の先へ出力を動かすとAB。再開は慣性を保ちます。':playMode === 'flight'
   ? (effectivePitchMode() === 'angle' ? '中立で機首も水平へ戻ります。上昇で減速、下降で加速。出力50%で出発します。' : '中立でも機首の角度は残ります。逆へ倒して水平へ戻し、出力を上げて失速から復帰。')
   : `先端側の傾き${CONTROL_LIMITS.throttleMaximum}°で加減速が最大。中立で速度を保ちます。`;
 const lightColor = () => visibility === 'assisted' ? 'ピンクの' : '金色の';
-const modeIntroduction = () => canyonMode()?'狭い谷を低く速く抜け、最後は山を駆け上がって標的へ急降下。アシストは谷の高さも助けますが、山は自分で引き起こします。':valleyMode()?'起伏のある谷をぬって、A〜Fの門からGの出口へ。地面や山肌に触れると停止します。':sierra10Mode()?'シエラ縦断を1/10の縮尺で。A〜Fの門を順にくぐり、Gの出口へ。地面は平らで、音速は超えません。':waveMode()?`右へ左へ切り返す超音速コース。${selectedCourse.targetCount}枚の門を順番にくぐり、最後の直線から出口へ。`:sonicMode()?'40km四方の高速空域。5枚の門を順番にくぐり、最後の出口へ。ABを使って音速を超える試作です。':playMode === 'flight'
+const modeIntroduction = () => stageMode()?selectedCourse.texts.introduction:canyonMode()?'狭い谷を低く速く抜け、最後は山を駆け上がって標的へ急降下。アシストは谷の高さも助けますが、山は自分で引き起こします。':valleyMode()?'起伏のある谷をぬって、A〜Fの門からGの出口へ。地面や山肌に触れると停止します。':sierra10Mode()?'シエラ縦断を1/10の縮尺で。A〜Fの門を順にくぐり、Gの出口へ。地面は平らで、音速は超えません。':waveMode()?`右へ左へ切り返す超音速コース。${selectedCourse.targetCount}枚の門を順番にくぐり、最後の直線から出口へ。`:sonicMode()?'40km四方の高速空域。5枚の門を順番にくぐり、最後の出口へ。ABを使って音速を超える試作です。':playMode === 'flight'
   ? `${flightPanel.getSettings().flightDirector ? '白い進行方向の印を輪へ近づけます。重なると輪が緑になります。' : flightDisplay === 'fixed' ? '自機の上向きを保ち、景色が回ります。' : '自機は画面内の定位置。右へ曲がると機体も右へ傾きます。'}${lightColor()}光を${selectedCourse.lights.length}つ集めて出口へ。`
   : `自機はスマホと一緒に傾かず、最初の上向きを保ちます。${lightColor()}光を${selectedCourse.lights.length}つ集めて出口へ。`;
 
@@ -367,6 +369,7 @@ function applyCourseUI(){
   if(!select.querySelector('option[value="daily"]')){const option=document.createElement('option');option.value=DAILY_COURSE_ID;select.prepend(option);}
   const dailyOption=select.querySelector('option[value="daily"]');dailyOption.textContent=getCourse(DAILY_COURSE_ID).name;dailyOption.hidden=playMode!=='flight';dailyOption.disabled=playMode!=='flight';
   if(!select.querySelector('option[value="sonic-wave"]')){const option=document.createElement('option');option.value=SONIC_WAVE_COURSE_ID;option.textContent=getCourse(SONIC_WAVE_COURSE_ID).name;select.append(option);}
+  STAGE_COURSE_IDS.forEach(id=>{let option=select.querySelector(`option[value="${id}"]`);if(!option){option=document.createElement('option');option.value=id;option.textContent=getCourse(id).name;dailyOption.after(...[...select.querySelectorAll('option[value^="stage"]')],option);}option.hidden=option.disabled=playMode!=='flight';});
   const waveOption=select.querySelector('option[value="sonic-wave"]');waveOption.hidden=playMode!=='flight';waveOption.disabled=playMode!=='flight';
   if(!select.querySelector('option[value="sierra10"]')){const option=document.createElement('option');option.value=SIERRA10_COURSE_ID;option.textContent=getCourse(SIERRA10_COURSE_ID).name;select.append(option);}
   const lowOption=select.querySelector('option[value="sierra10"]');lowOption.hidden=playMode!=='flight';lowOption.disabled=playMode!=='flight';
@@ -382,7 +385,7 @@ function applyCourseUI(){
   }
   select.value=selectedCourse.id;
   const range=COURSE_CRITERIA.difficulties?.[selectedCourse.id]?.cruiseTimeRange;
-  $('course-note').textContent=canyonMode()?'約55km・狭い谷と山越え・マッハ1〜1.5・最大9G':valleyMode()?'起伏あり・門A〜F→出口G・150〜300m/s・最大9G':sierra10Mode()?'推定座標1/10・門A〜F→出口G・150〜300m/s・最大9G':waveMode()?`左右の切り返し・門${selectedCourse.targetCount}枚＋出口・AB全開で挑む`:sonicMode()?'40km四方・門5枚＋出口・ABでM2を試す':selectedCourse.id===SIERRA_COURSE_ID?'推定座標1/50・光A〜F→出口G・レーダー1000m（コース用）':selectedCourse.id==='legacy'?'v0.1.25 比較用（旧配置）':`光${selectedCourse.lights.length}個${range?`・約${range[0]}〜${range[1]}秒`:''}`;
+  $('course-note').textContent=stageMode()?`約${Math.round(selectedCourse.routeLength/1000)}km・門${selectedCourse.targetCount}枚＋出口・マッハ1〜1.5・最大9G`:canyonMode()?'約63km・狭い谷と山越え・マッハ1〜1.5・最大9G':valleyMode()?'起伏あり・門A〜F→出口G・150〜300m/s・最大9G':sierra10Mode()?'推定座標1/10・門A〜F→出口G・150〜300m/s・最大9G':waveMode()?`左右の切り返し・門${selectedCourse.targetCount}枚＋出口・AB全開で挑む`:sonicMode()?'40km四方・門5枚＋出口・ABでM2を試す':selectedCourse.id===SIERRA_COURSE_ID?'推定座標1/50・光A〜F→出口G・レーダー1000m（コース用）':selectedCourse.id==='legacy'?'v0.1.25 比較用（旧配置）':`光${selectedCourse.lights.length}個${range?`・約${range[0]}〜${range[1]}秒`:''}`;
 }
 function applyModeUI() {
   applyCourseUI();
@@ -1248,12 +1251,15 @@ function prepareFlowFresh({preserveSession=false}={}){
   reference=null;craftReference=null;resetRoute();previousCollected=0;setInputMode(null,'new-course-flow');
   $('toast').hidden=true;flightPanel.showResult(null);setPhase('intro');updateHud(performance.now(),stage.getStatus());return true;
 }
+/** Clean flight at half power, measured with the test pilot. */
+const STAGE_SECONDS=Object.freeze({stage1:65,stage2:75,stage3:90,stage4:115,stage5:120});
+function valleyControlLabel(){const {controlMode,lineHelp}=sonicPanel.getSettings();return controlMode==='assist'?'アシスト'+({light:'（左右弱め）',off:'（左右なし）'}[lineHelp]??''):'上級';}
 function courseCard(id){
   const course=getCourse(id),range=COURSE_CRITERIA.difficulties[id]?.cruiseTimeRange;
   const bestSeconds=isSupersonicCourse(course)?sonicBests.best(supersonicBestKey(createSupersonicProfile(sonicPanel.getSettings(),course),course)):courseBests.best(course,playMode);
   return {id,name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
     createPreviewSVG:({width,height})=>createCoursePreviewSVG(course,{width,height,featured:true}),
-    ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):id===SIERRA4_COURSE_ID?{detail:`門${course.targetCount}枚→標的G · 約55km · 狭い谷と山越え · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト'+({light:'（左右弱め）',off:'（左右なし）'}[sonicPanel.getSettings().lineHelp]??''):'上級'}`,timeHint:'マッハ1で約2分50秒・最大9G'}:isSierra10Course(course)?{detail:`門A〜F→出口G · 約19.9km · ${id===SIERRA_VALLEY_COURSE_ID?'起伏あり':'亜音速'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
+    ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):isStageCourse(course)?{detail:`門${course.targetCount}枚＋出口 · 約${Math.round(course.routeLength/1000)}km · ${course.choiceDetail} · ${valleyControlLabel()}`,timeHint:'出力50%で約'+STAGE_SECONDS[id]+'秒'}:id===SIERRA4_COURSE_ID?{detail:`門${course.targetCount}枚→標的G · 約63km · 狭い谷と山越え · ${valleyControlLabel()}`,timeHint:'出力50%で約3分40秒・最大9G'}:isSierra10Course(course)?{detail:`門A〜F→出口G · 約19.9km · ${id===SIERRA_VALLEY_COURSE_ID?'起伏あり':'亜音速'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
 }
 function cancelFlowPending(fresh){
   permissionAttempt++;flowPermissionAwaiting=false;pendingCalibration=false;clearTimeout(waitingTimer);pwa.cancelEntry();halt();reference=null;
