@@ -44,13 +44,13 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   }
   fields.append(saveText);(settingsHost??document.getElementById('flight-adjustments')??app).append(fields);
   const courseNote=document.createElement('fieldset');courseNote.id='sierra10-settings';courseNote.hidden=true;courseNote.className='supersonic-settings';
-  courseNote.innerHTML='<legend>谷のコース（ステージ1〜5・シエラ）の設定</legend><p>ステージ1〜5：初速300m/s・出力50%で約マッハ1.15・上限マッハ1.5。シエラの1/10と谷：初速150m/s・通常推力の水平終速250m/s・AB上限300m/s。1/4：初速300m/s・通常推力で約マッハ1・AB上限マッハ1.5。どれも最大9G・燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。1/4だけは、谷の中の高さも軽く助けます（山越えは自分で引き起こします）。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
+  courseNote.innerHTML='<legend>谷のコース（ステージ1〜5・シエラ）の設定</legend><p>ステージ1〜5：初速300m/s・出力50%で約マッハ1.15・上限マッハ1.5。シエラの1/10と谷：初速150m/s・通常推力の水平終速250m/s・AB上限300m/s。シエラ縦断：初速300m/s・通常推力で約マッハ1・AB上限マッハ1.5。どれも最大9G・燃料はゲージ制です。</p><p>アシスト：傾けた分だけ均等に曲がり、門の手前で左右の進路を軽く寄せます。門を外しても戻らず、1つにつき5秒を加えて次へ進みます。ステージ1〜5とシエラ縦断では、谷の中の高さも軽く助けます（山越えは自分で引き起こします）。操作の選択は高速空域のコースと共通です。次の新しい飛行から反映します。</p>';
   const controlField=SUPERSONIC_SETTING_FIELDS.find(field=>field.key==='controlMode'),controlLabel=document.createElement('label'),controlCaption=document.createElement('span'),sierraControl=document.createElement('select');
   controlLabel.htmlFor=sierraControl.id='sierra10-controlMode';controlCaption.textContent=labels.controlMode;
   for(const option of controlField.options)sierraControl.add(new Option(optionLabels[option.value],option.value));
   controlLabel.append(controlCaption,sierraControl);courseNote.append(controlLabel);
   const lineLabel=document.createElement('label'),lineCaption=document.createElement('span'),lineSelect=document.createElement('select'),lineNote=document.createElement('p');
-  lineLabel.htmlFor=lineSelect.id='sierra4-lineHelp';lineCaption.textContent='ステージ1〜5・1/4の左右の手助け（アシストのみ）';
+  lineLabel.htmlFor=lineSelect.id='sierra4-lineHelp';lineCaption.textContent='ステージ1〜5・シエラ縦断の左右の手助け（アシストのみ）';
   for(const [value,text] of [['normal','ふつう'],['light','弱め'],['off','なし']])lineSelect.add(new Option(text,value));lineSelect.value=settings.lineHelp;
   lineNote.textContent='谷の曲がりに沿って、左右を軽く引っ張る強さです。慣れたら弱めて挑戦できます。「なし」でも、門の近くでは他のコースと同じ弱い引き寄せが残ります。自己ベストとゴーストは強さごとに別です。次の新しい飛行から反映します。';
   lineLabel.append(lineCaption,lineSelect);courseNote.append(lineLabel,lineNote);

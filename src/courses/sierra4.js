@@ -128,7 +128,7 @@ export const SIERRA4_FLIGHT_PROFILE=freeze({id:'sierra4-canyon-v1',startSpeed:30
  referencePitchDegrees:40/.35,pitchCurve:.13,
  assist:{turnG:6,pullG:2,heightLimitDegrees:6,heightDiveDegrees:14,heightSeconds:1.6,pitchMix:.45,lineG:2,lineSeconds:2},
  settings:{maxG:9,fuelMode:'gauge',pitchGain:.35,radarRange:5000}});
-export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',category:'geographic-estimate',name:'シエラ縦断（1/4・試作）',choiceLabel:'シエラ縦断（1/4）',choiceDetail:'狭い谷と山越え',targetCount:gates.length-1,
+export const SIERRA4_COURSE=freeze({id:SIERRA4_COURSE_ID,profile:'supersonic',category:'geographic-estimate',name:'シエラ縦断',choiceLabel:'シエラ縦断',choiceDetail:'狭い谷と山越え',targetCount:gates.length-1,
  start:point(head.x,FLIGHT_HEIGHT,head.z),startHeading:Math.atan2(head.hx,-head.hz),gates,lights:gates.slice(0,-1).map(g=>({...g.center})),exit:{...goalGate},pointNames:gates.map(g=>g.pointName),
  sourcePoints:source.map(p=>({...p})),coordinateTransform:{id:'sierra4-equirectangular-v1',horizontalDivisor:DIVISOR,verticalDivisor:DIVISOR,heightDatum:DATUM,gateHeightOffset:FLIGHT_HEIGHT,center:centre},
  /** The bending line for maps; gate entries carry their order. */

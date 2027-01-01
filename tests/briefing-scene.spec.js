@@ -1,3 +1,4 @@
+import {chooseCourse} from './helpers/course-menu.js';
 import {test,expect} from '@playwright/test';
 import {APP_VERSION} from '../src/version.js';
 import {PLAYABLE_COURSE_IDS,getCourse} from '../src/course-catalog.js';
@@ -22,7 +23,7 @@ async function fit(page){
 for(const size of [{width:360,height:640},{width:390,height:844},{width:844,height:390}])test(`product angled selection without aircraft and traversing briefing ${size.width}x${size.height}`,async({page})=>{
  test.setTimeout(90000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await boot(page,size);await mkdir('.cache',{recursive:true});
  for(const id of PLAYABLE_COURSE_IDS){
-  await page.locator(`#start-flow-course-cards [data-course-id="${id}"]`).click();const preview=page.locator('#start-flow-course-preview');
+  await chooseCourse(page,id);const preview=page.locator('#start-flow-course-preview');
   await expect(preview).toHaveAttribute('data-preview-mode','factory');await expect(preview.locator('svg')).toHaveAttribute('data-map-view','oblique');
   await expect(preview.locator('[data-aircraft],.briefing-aircraft,.briefing-trace-tip')).toHaveCount(0);
   await expect(preview.locator('.briefing-preview-number')).toHaveCount(id==='sierra4'?7:getCourse(id).lights.length);await expect(preview.locator('.briefing-height-stem')).toHaveCount(getCourse(id).lights.length+2);await fit(page);

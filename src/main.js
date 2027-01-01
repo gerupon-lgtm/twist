@@ -14,7 +14,7 @@ import './instrument-hud.css';
 import {createInstrumentHud} from './instrument-hud.js';
 import {updateSharedFlightHud} from './shared-flight-hud.js';
 import {viewportInsets} from './viewport-insets.js';
-import {getCourse,COURSE_CRITERIA,NORMAL_COURSE_IDS,ORDINARY_COURSE_IDS,PLAYABLE_COURSE_IDS,isSupersonicCourse} from './course-catalog.js';
+import {getCourse,COURSE_CRITERIA,NORMAL_COURSE_IDS,ORDINARY_COURSE_IDS,PLAYABLE_COURSE_IDS,ROUTE_COURSE_IDS,isSupersonicCourse} from './course-catalog.js';
 import {courseStageDimensions,courseRecordMetadata,courseRadarRange} from './course-world-profile.js';
 import {SIERRA_COURSE_ID,withSierraSegmentLabels} from './courses/sierra50.js';
 import {STAGE_COURSE_IDS,isStageCourse} from './courses/stages.js';
@@ -182,7 +182,7 @@ function missNotice(state,language){
   return language==='ja'?`MISS +${seconds}秒。そのまま次へ`:`MISS +${seconds}s · ${state.collected===state.total?'EXIT':`NEXT TGT ${selectedCourse.gates?.[state.collected]?.pointName??state.collected+1}`}`;
 }
 function sonicClearText(sonic){
-  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0,crashes=sonic?.crashes??0;const cleared=stageMode()?selectedCourse.texts.cleared:canyonMode()?'シエラ1/4クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ1/4クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
+  const missed=sonic?.missedGates??0,rejoins=sonic?.rejoins??0,crashes=sonic?.crashes??0;const cleared=stageMode()?selectedCourse.texts.cleared:canyonMode()?'シエラ縦断クリア。':valleyMode()?'シエラの谷クリア。':sierra10Mode()?'シエラ1/10クリア。':dailyMode()?'今日のコースクリア。':waveMode()?'音速スラロームクリア。':'高速空域クリア。';if(!missed&&!rejoins&&canyonMode())return '全部の門と山頂を越え、標的に届きました。シエラ縦断クリア。';if(!missed&&!rejoins&&sierra10Mode())return `A〜Fの門とGの出口を通過しました。${cleared}`;if(!missed&&!rejoins)return `${selectedCourse.targetCount}枚の門と出口を通過しました。${cleared}`;
   return `${cleared}${[missed?`MISS ${missed}回`:'',crashes?`墜落 ${crashes}回`:'',rejoins>crashes?`コース復帰 ${rejoins-crashes}回`:''].filter(Boolean).join('、')}で、タイムに${sonic.penaltySeconds}秒を加えました。`;
 }
 function sonicReport(){
@@ -1254,10 +1254,26 @@ function prepareFlowFresh({preserveSession=false}={}){
 /** Clean flight at half power, measured with the test pilot. */
 const STAGE_SECONDS=Object.freeze({stage1:65,stage2:75,stage3:90,stage4:115,stage5:120});
 function valleyControlLabel(){const {controlMode,lineHelp}=sonicPanel.getSettings();return controlMode==='assist'?'アシスト'+({light:'（左右弱め）',off:'（左右なし）'}[lineHelp]??''):'上級';}
+const ROUTE_LABELS=Object.freeze({stage1:'はじめての音速',stage2:'大きな半周',stage3:'右から左へ',stage4:'二つのうず',stage5:'峠ごえ',sierra4:'シエラ縦断'});
+const routeKeys=new Map();
+/** A step counts as flown with any handling: each keeps its own best, but the way travelled is one. */
+function routeStepCleared(id){
+  if(!routeKeys.has(id)){const course=getCourse(id);routeKeys.set(id,[['expert','normal'],['assist','normal'],['assist','light'],['assist','off']].map(([controlMode,lineHelp])=>supersonicBestKey(createSupersonicProfile({...sonicPanel.getSettings(),controlMode,lineHelp},course),course)));}
+  return routeKeys.get(id).some(key=>sonicBests.best(key)!==null);
+}
+const nextRouteStep=()=>ROUTE_COURSE_IDS.find(id=>!routeStepCleared(id))??null;
+/** A link that names a course keeps it; our own address after choosing one does not count as a link. */
+let linkedCourse=(()=>{const asked=flowParameters.get('course');let saved=null;try{saved=courseStorage?.getItem('twist.course.v1');}catch{}return asked!==null&&asked===selectedCourse.id&&asked!==saved;})();
+function recommendCourse(reason){
+  if(playMode!=='flight')return;
+  if(reason==='title'&&linkedCourse){linkedCourse=false;return;}
+  if(reason==='cleared'&&!ROUTE_COURSE_IDS.includes(selectedCourse.id))return;
+  const next=nextRouteStep();if(next)selectCourse(next);
+}
 function courseCard(id){
   const course=getCourse(id),range=COURSE_CRITERIA.difficulties[id]?.cruiseTimeRange;
   const bestSeconds=isSupersonicCourse(course)?sonicBests.best(supersonicBestKey(createSupersonicProfile(sonicPanel.getSettings(),course),course)):courseBests.best(course,playMode);
-  return {id,name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
+  return {id,...(playMode==='flight'?ROUTE_COURSE_IDS.includes(id)?{place:'route',routeLabel:ROUTE_LABELS[id],cleared:routeStepCleared(id),next:nextRouteStep()===id}:{place:id===DAILY_COURSE_ID?'daily':'other'}:{}),name:course.name,choiceLabel:course.choiceLabel,choiceDetail:course.choiceDetail,targetCount:course.lights.length,timeHint:range?'目安 '+range[0]+'〜'+range[1]+'秒':'',bestSeconds,bestLabel:formatCourseTime(bestSeconds),previewSvg:createCoursePreviewSVG(course),
     createPreviewSVG:({width,height})=>createCoursePreviewSVG(course,{width,height,featured:true}),
     ...(id===DAILY_COURSE_ID?dailyCard(course,bestSeconds):isStageCourse(course)?{detail:`門${course.targetCount}枚＋出口 · 約${Math.round(course.routeLength/1000)}km · ${course.choiceDetail} · ${valleyControlLabel()}`,timeHint:'出力50%で約'+STAGE_SECONDS[id]+'秒'}:id===SIERRA4_COURSE_ID?{detail:`門${course.targetCount}枚→標的G · 約63km · 狭い谷と山越え · ${valleyControlLabel()}`,timeHint:'出力50%で約3分40秒・最大9G'}:isSierra10Course(course)?{detail:`門A〜F→出口G · 約19.9km · ${id===SIERRA_VALLEY_COURSE_ID?'起伏あり':'亜音速'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`,timeHint:'150〜300m/s・高度60〜139m・最大9G'}:isSupersonicCourse(course)?{detail:`門${course.targetCount}枚＋出口 · ${id===SONIC_WAVE_COURSE_ID?'左右の切り返し':'ABでM2'} · ${sonicPanel.getSettings().controlMode==='assist'?'アシスト':'上級'}`}:id===SIERRA_COURSE_ID?{detail:'光A〜F→出口G · 推定地理1/50 · 約3.9km',timeHint:playMode==='flight'?'初速25m/s · 通常上限60m/s · AB無制限/上限75m/s':'6つの光とGの出口を探索'}:{})};
 }
@@ -1273,7 +1289,7 @@ function setupStartFlow(){
     read:()=>({phase,mode:playMode,camera:cameraMode,steering:flightSteering,input:inputMode,course:selectedCourse,state:stage?.getStatus()??{grounded:false},pauseReason:lastPauseReason,result:{newBest:phase==='complete'&&courseTime?.newBest===true}}),
     actions:{
       courseCards:()=>(refreshDailyCourse(),playMode==='flight'?PLAYABLE_COURSE_IDS:ORDINARY_COURSE_IDS).map(courseCard),
-      prepareFresh:prepareFlowFresh,cancelPending:cancelFlowPending,
+      recommendCourse,prepareFresh:prepareFlowFresh,cancelPending:cancelFlowPending,
       selectCourse:id=>selectCourse(id),selectMode:mode=>{if(flowDev)selectMode(mode);},setCamera:value=>selectCamera(value),
       ready:()=>setPhase('ready'),launch:(mode,reason)=>run(mode,reason),unlock:()=>feedback.unlock(),
       countdownPaint:()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,0)))),

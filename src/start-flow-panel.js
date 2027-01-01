@@ -11,6 +11,13 @@ const slides=[
 const button=(id,action,label,kind='secondary')=>`<button id="${id}" class="flow-button flow-button-${kind}" type="button" data-flow-action="${action}">${label}</button>`;
 const titleIcon=kind=>`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${kind==='settings'?'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>':'<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/>'}</svg>`;
 const titleTarget=(x,y)=>`<g class="flow-title-target" transform="translate(${x} ${y})"><circle class="flow-target-halo" r="17"/><path d="M0-11 11 0 0 11-11 0Z"/><path class="flow-target-core" d="M-4 0H4M0-4V4"/></g>`;
+/** Places of the six steps in percent: a winding climb on tall screens, a zigzag to the right on wide ones. */
+const ROUTE_TALL=[[17,91],[82,75],[19,58],[80,41],[21,24],[76,8]],ROUTE_WIDE=[[14,60],[29,20],[44.5,60],[60,20],[75.5,60],[91,20]];
+function routeLines(steps){
+  const at=steps.findIndex(card=>!card.cleared),reached=at<0?steps.length-1:at;
+  const line=(points,wide)=>points.slice(1).reduce((d,[x,y],i)=>{const [a,b]=points[i],mx=(a+x)/2,my=(b+y)/2;return d+(wide?`C${mx} ${b} ${mx} ${y} ${x} ${y}`:`C${a} ${my} ${x} ${my} ${x} ${y}`);},`M${points[0][0]} ${points[0][1]}`);
+  return [[ROUTE_TALL,false],[ROUTE_WIDE,true]].map(([points,wide])=>`<svg class="flow-route-line" data-way="${wide?'wide':'tall'}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="flow-route-ahead" d="${line(points.slice(0,steps.length),wide)}"/>${reached?`<path class="flow-route-done" d="${line(points.slice(0,reached+1),wide)}"/>`:''}</svg>`).join('');
+}
 const cameraPicker=id=>`<div id="${id}" class="flow-camera-picker" role="group" aria-label="視点">${Object.entries(cameraNames).map(([value,label])=>`<button type="button" data-flow-action="camera-select" data-flow-value="${value}" aria-pressed="false">${label}</button>`).join('')}</div>`;
 const phoneDiagram=kind=>`<svg class="flow-tutorial-diagram" viewBox="0 0 260 160" aria-hidden="true"><path class="flow-diagram-horizon" d="M22 120H238"/><g class="flow-phone flow-phone-${kind}"><rect x="91" y="24" width="78" height="116" rx="12"/><rect x="99" y="37" width="62" height="82" rx="4"/><path d="M119 30H141M123 130H137"/></g>${kind==='pitch'?'<path class="flow-diagram-arrow" d="M52 105V52m-13 15 13-15 13 15M208 55v53m-13-15 13 15 13-15"/>':kind==='bank'?'<path class="flow-diagram-arrow" d="M39 50v56m-12-15 12 15 12-15M221 108V52m-12 15 12-15 12 15"/>':'<path class="flow-diagram-arrow" d="M39 76H221m-15-12 15 12-15 12"/><circle class="flow-diagram-knob" cx="192" cy="76" r="12"/>'}</svg>`;
 
@@ -54,7 +61,7 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
   app.append(root);
   $('start-flow-result-details').dataset.flowValue='records';
   const view=document.createElement('button');view.id='start-flow-view-button';view.className='start-flow-view-button';view.type='button';view.hidden=true;view.dataset.flowAction='camera-cycle';view.textContent='視点';view.setAttribute('aria-label','視点を切り替える');app.append(view);
-  let settings={camera:'overlay',inputMethod:'sensor',briefingMode:'every',mode:'flight',steering:'tilt'},cards=[],step='',selectedCourseId=null,renderedCourse=null,renderedPreviewCourse=null,renderedPreviewWidth=null,renderedPreviewHeight=null;
+  let settings={camera:'overlay',inputMethod:'sensor',briefingMode:'every',mode:'flight',steering:'tilt'},cards=[],step='',othersOpen=false,selectedCourseId=null,renderedCourse=null,renderedPreviewCourse=null,renderedPreviewWidth=null,renderedPreviewHeight=null;
   const move=(id,host)=>{const element=$(id);if(element&&host)host.append(element);return element;};
   const text=(id,value)=>{if(value!==undefined&&$(id).textContent!==String(value))$(id).textContent=String(value);};
 
@@ -160,25 +167,48 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     if(typeof preview==='string')picture.innerHTML=preview;else if(preview?.cloneNode)picture.append(preview.cloneNode(true));
     picture.dataset.previewMode=mode;if(mode==='factory'){picture.dataset.previewWidth=String(width);picture.dataset.previewHeight=String(height);}else{delete picture.dataset.previewWidth;delete picture.dataset.previewHeight;}
   }
+  /** The route, or the remaining courses in the same place. */
+  function showOthers(){const toggle=$('start-flow-others-toggle');if(!toggle)return;const count=$('start-flow-course-others').childElementCount;
+    $('start-flow-route-map').hidden=othersOpen;$('start-flow-course-others').hidden=!othersOpen;toggle.setAttribute('aria-expanded',String(othersOpen));
+    toggle.innerHTML='<span class="flow-course-description"><strong></strong><span></span></span>';toggle.querySelector('strong').textContent=othersOpen?'道のりへ戻る':'ほかのコース';toggle.querySelector('span>span').textContent=othersOpen?'ステージ1〜シエラ縦断':`練習・実験など${count}コース`;}
   /** The list may scroll; opening it always shows where the chosen course stands. */
-  function showSelectedCard(){const list=$('start-flow-course-cards'),card=list.querySelector('[aria-pressed=true]');if(!card||list.scrollHeight<=list.clientHeight+1)return;const a=list.getBoundingClientRect(),b=card.getBoundingClientRect();if(b.top<a.top||b.bottom>a.bottom)list.scrollTop+=b.top-a.top-(a.height-b.height)/2;}
+  function showSelectedCard(){const all=$('start-flow-course-cards'),list=all.dataset.layout==='route'?$('start-flow-course-others'):all,card=list.querySelector('[aria-pressed=true]');if(!card||list.scrollHeight<=list.clientHeight+1)return;const a=list.getBoundingClientRect(),b=card.getBoundingClientRect();if(b.top<a.top||b.bottom>a.bottom)list.scrollTop+=b.top-a.top-(a.height-b.height)/2;}
   function setCourses(value=[]){
-    cards=Array.isArray(value)?value:[];renderedCourse=null;const list=$('start-flow-course-cards'),focusedCourse=list.contains(document.activeElement)?document.activeElement.dataset.courseId:null;let replacementFocus=null;const scrolled=list.scrollTop;list.replaceChildren();list.dataset.courseCount=String(cards.length);
-    for(const card of cards){
+    cards=Array.isArray(value)?value:[];renderedCourse=null;const list=$('start-flow-course-cards'),focusedCourse=list.contains(document.activeElement)?document.activeElement.dataset.courseId:null;let replacementFocus=null;const scroller=()=>list.dataset.layout==='route'?$('start-flow-course-others'):list,scrolled=scroller()?.scrollTop??0;list.replaceChildren();list.dataset.courseCount=String(cards.length);
+    const makeCard=card=>{
       const element=document.createElement('button');element.type='button';element.className='flow-course-card';element.dataset.flowAction='course-select';element.dataset.courseId=card.id;element.setAttribute('aria-pressed',String(card.id===selectedCourseId));
       const description=document.createElement('span');description.className='flow-course-description';
       const [label,...remainder]=card.choiceLabel?[card.choiceLabel,card.choiceDetail??'']:String(card.name).split('・'),title=document.createElement('strong');title.textContent=label;
       const hint=document.createElement('span');hint.textContent=remainder.join('・')||(card.detail?String(card.detail).split(' · ')[0]:`${card.targetCount??''}個の目標`);
-      element.setAttribute('aria-label',`${card.name}。${courseDetail(card)}。${courseBest(card)}`);description.append(title,hint);element.append(description);list.append(element);
-      if(card.id===focusedCourse)replacementFocus=element;
+      element.setAttribute('aria-label',`${card.name}。${courseDetail(card)}。${courseBest(card)}`);description.append(title,hint);element.append(description);
+      if(card.id===focusedCourse)replacementFocus=element;return element;
+    };
+    const steps=cards.filter(card=>card.place==='route'),others=cards.filter(card=>card.place==='other');list.dataset.layout=steps.length?'route':'list';
+    if(!steps.length)list.append(...cards.map(makeCard));
+    else{
+      const top=document.createElement('div');top.className='flow-route-top';top.append(...cards.filter(card=>card.place==='daily').map(makeCard));
+      const toggle=document.createElement('button');toggle.type='button';toggle.id='start-flow-others-toggle';toggle.className='flow-course-card';toggle.addEventListener('click',()=>{othersOpen=!othersOpen;showOthers();});top.append(toggle);
+      const way=document.createElement('div');way.className='flow-route-map';way.id='start-flow-route-map';way.setAttribute('role','group');way.setAttribute('aria-label','ステージの道のり');
+      way.innerHTML=routeLines(steps);
+      steps.forEach((card,index)=>{
+        const element=document.createElement('button'),number=document.createElement('span'),words=document.createElement('span'),name=document.createElement('strong'),state=document.createElement('small'),[tall,wide]=[ROUTE_TALL[index],ROUTE_WIDE[index]];
+        element.type='button';element.className='flow-route-stop';element.dataset.flowAction='course-select';element.dataset.courseId=card.id;element.dataset.state=card.cleared?'cleared':card.next?'next':'ahead';element.dataset.side=tall[0]<50?'right':'left';element.setAttribute('aria-pressed',String(card.id===selectedCourseId));
+        for(const [key,value] of [['--tx',tall[0]],['--ty',tall[1]],['--wx',wide[0]],['--wy',wide[1]]])element.style.setProperty(key,value+'%');
+        number.className='flow-route-number';if(index===steps.length-1)number.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 6l4 6 2-3 7 10Z"/></svg>';else number.textContent=String(index+1);
+        words.className='flow-route-words';name.textContent=card.routeLabel??card.name;state.textContent=card.cleared?'✓ クリア':card.next?'つぎはここ':'';words.append(name,state);element.append(number,words);
+        element.setAttribute('aria-label',`${card.name}。${card.cleared?'クリア済み。':card.next?'次のおすすめ。':''}${courseDetail(card)}。${courseBest(card)}`);if(card.id===focusedCourse)replacementFocus=element;way.append(element);
+      });
+      const rest=document.createElement('div');rest.className='flow-course-others';rest.id='start-flow-course-others';rest.setAttribute('role','group');rest.setAttribute('aria-label','ほかのコース');rest.append(...others.map(makeCard));
+      list.append(top,way,rest);showOthers();
     }
     renderSelectedCourse();
     replacementFocus?.focus({preventScroll:true});
-    list.scrollTop=scrolled;showSelectedCard();
+    scroller().scrollTop=scrolled;showSelectedCard();
   }
   function show(next,data={}){
     const changed=step!==next;step=next;root.dataset.step=next;app.dataset.startStep=next;
     setSettings(data);
+    if(next==='courses'&&changed){othersOpen=cards.find(card=>card.id===selectedCourseId)?.place==='other';showOthers();}
     if(next!=='settings'&&$('flight-adjustments').open)$('flight-adjustments').open=false;
     if(next==='play'||next==='briefing'){root.hidden=true;view.hidden=next!=='play'||settings.mode==='explore'||settings.camera==='overlay';if(next==='play'&&changed&&settings.inputMethod==='practice')$('practice-panel').open=true;refreshPlayControls();return;}
     root.hidden=false;view.hidden=true;

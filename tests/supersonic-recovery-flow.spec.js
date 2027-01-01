@@ -1,3 +1,4 @@
+import {chooseCourse} from './helpers/course-menu.js';
 import {test,expect} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {waitForCountdownThree} from './helpers/countdown.js';
@@ -48,7 +49,7 @@ test('normal sonic flow recovers the deliberately missed first gate by its displ
     await page.goto('/?course=supersonic&camera=cockpit');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
     await expect(page.locator('#app')).toHaveAttribute('data-start-flow','on');
     await expect(page.locator('#start-flow-panel')).toHaveAttribute('data-step','title');await page.locator('#start-flow-start').click();
-    await expect(page.locator('#start-flow-panel')).toHaveAttribute('data-step','courses');await page.locator('[data-course-id=supersonic]').click();
+    await expect(page.locator('#start-flow-panel')).toHaveAttribute('data-step','courses');await chooseCourse(page,'supersonic');
     await page.locator('#start-flow-course-start').click();await expect(page.locator('#start-flow-panel')).toHaveAttribute('data-step','pose');
     await page.locator('#start-flow-hold').click();await expect(page.locator('#start-flow-panel')).toHaveAttribute('data-step','countdown');
     await waitForCountdownThree(page);

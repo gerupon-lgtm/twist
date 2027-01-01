@@ -31,7 +31,7 @@ export const STAGE_COURSES=Object.freeze([
   buildCanyonCourse({id:'stage5',stage:5,salt:71,name:'5 峠ごえ',choiceLabel:'5 峠ごえ',choiceDetail:'谷をぬって小さな山越え',
     steps:[{run:4000,gates:[.75]},{turn:55,radius:4000,gates:[.5]},{run:1800},{turn:-80,radius:3700,gates:[.5]},{run:2200,gates:[.5]},{turn:75,radius:3600,gates:[.5]},{run:1800},{turn:-95,radius:3600,gates:[.3,.75]},{run:3000,gates:[.5],hills:[{at:.5,height:50,half:1300}]},{turn:60,radius:3800,gates:[.5]},{run:8800,gates:[.97]}],
     flightHeight:60,gateRadius:60,width:[260,560],wall:165,pass:{height:160,climb:1300,drop:2300},flightProfile:profile('stage5-v1',{lineG:2.5,steep:true}),
-    texts:{introduction:'谷をぬって飛び、最後は低く入って小さな雪山を越えます。シエラ1/4の前の総仕上げです。',briefing:'谷をぬい、ふもとまで低く。一気に雪山を越えて出口へ。',cleared:'峠ごえクリア。次はシエラ1/4へ。'}}),
+    texts:{introduction:'谷をぬって飛び、最後は低く入って小さな雪山を越えます。シエラ縦断の前の総仕上げです。',briefing:'谷をぬい、ふもとまで低く。一気に雪山を越えて出口へ。',cleared:'峠ごえクリア。次はシエラ縦断へ。'}}),
 ]);
 const byId=new Map(STAGE_COURSES.map(course=>[course.id,course]));
 export const STAGE_COURSE_IDS=Object.freeze([...byId.keys()]);

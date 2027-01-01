@@ -1,3 +1,4 @@
+import {chooseCourse} from './helpers/course-menu.js';
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {waitForCountdownThree} from './helpers/countdown.js';
@@ -54,7 +55,7 @@ async function launch(page){
   await tick(page,120);await expect(page.locator('#app')).toHaveAttribute('data-phase','running');await step(page,'play');
   expect((await read(page)).session.elapsedSeconds).toBeLessThan(.08);
 }
-async function quickFlight(page,options={}){const errors=await boot(page,options);await startToCourses(page);await toPose(page,{map:options.map==='every'});await launch(page);return errors;}
+async function quickFlight(page,options={}){const errors=await boot(page,options);await startToCourses(page);await chooseCourse(page,'easy');await toPose(page,{map:options.map==='every'});await launch(page);return errors;}
 async function inside(page,selector){const rect=await page.locator(selector).evaluate(e=>{const r=e.getBoundingClientRect();return {visible:!e.hidden&&!!e.getClientRects().length,left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight};});expect(rect.visible,selector).toBe(true);expect(rect.left,selector).toBeGreaterThanOrEqual(-.5);expect(rect.top,selector).toBeGreaterThanOrEqual(-.5);expect(rect.right,selector).toBeLessThanOrEqual(rect.width+.5);expect(rect.bottom,selector).toBeLessThanOrEqual(rect.height+.5);}
 async function noScroll(page){
   const rows=await page.evaluate(()=>[document.documentElement,document.body,document.getElementById('app')].map(e=>({name:e.id||e.tagName,scrollWidth:e.scrollWidth,scrollHeight:e.scrollHeight,width:innerWidth,height:innerHeight})));
@@ -89,7 +90,7 @@ test('real first start, tutorial, map, countdown, easy success and retry keep st
   await expect(page.locator('#mode-explore')).toBeHidden();await expect(page.locator('#practice-button')).toBeHidden();
   await page.locator('#start-flow-title-settings').click();await step(page,'settings');await expect(page.locator('#start-flow-input-method')).toHaveValue('sensor');await page.locator('#start-flow-input-method').selectOption('practice');await page.locator('#start-flow-settings-close').click();await step(page,'title');
   expect(await page.evaluate(()=>({flight:localStorage.getItem('twist.flight-settings.v1'),audio:localStorage.getItem('twist.feedback-settings.v1')}))).toEqual(saved);
-  await startToCourses(page,{first:true});await expect(page.locator('[data-course-id]')).toHaveCount(15);for(const id of ['easy','normal','hard','supersonic','sierra50','sierra10'])await expect(page.locator(`[data-course-id="${id}"]`)).toBeVisible();await page.locator('[data-course-id=easy]').click();
+  await startToCourses(page,{first:true});await expect(page.locator('[data-course-id]')).toHaveCount(15);for(const id of ['stage1','stage5','sierra4','daily'])await expect(page.locator(`[data-course-id="${id}"]`)).toBeVisible();await chooseCourse(page,'easy');
   await page.locator('#start-flow-course-start').click();await expect(page.locator('#briefing-panel')).toBeVisible();
   const beforeMap=await read(page);await tick(page,5000);const afterMap=await read(page);expect(afterMap.position).toEqual(beforeMap.position);expect(afterMap.session.elapsedSeconds).toBe(0);await expect(page.locator('#briefing-panel')).toHaveAttribute('data-draw-complete','true');
   expect(await page.evaluate(()=>({contexts:flowAudioContexts.length,vibrations:flowVibrations.length}))).toEqual({contexts:0,vibrations:0});
@@ -115,7 +116,7 @@ test('real pause map, view, settings, help, recenter and course-exit actions kee
 });
 
 for(const size of sizes)test(`normal title and actual play fit every view without vertical scrolling ${size.width}x${size.height}`,async({page})=>{
-  const errors=await boot(page,{size});await noScroll(page);for(const id of ['start-flow-start','start-flow-title-settings','start-flow-title-help'])await inside(page,'#'+id);await page.screenshot({path:`test-results/v0130-real-title-${size.width}x${size.height}.png`});await startToCourses(page);await toPose(page);await launch(page);await tick(page,1000);
+  const errors=await boot(page,{size});await noScroll(page);for(const id of ['start-flow-start','start-flow-title-settings','start-flow-title-help'])await inside(page,'#'+id);await page.screenshot({path:`test-results/v0130-real-title-${size.width}x${size.height}.png`});await startToCourses(page);await chooseCourse(page,'easy');await toPose(page);await launch(page);await tick(page,1000);
   for(const camera of ['chase','cockpit']){
     if(camera!=='chase'){const before=await read(page);await page.locator('#start-flow-view-button').click();const unchanged=await read(page);expect(unchanged.position).toEqual(before.position);expect(unchanged.velocity).toEqual(before.velocity);expect(unchanged.session).toEqual(before.session);await tick(page);const after=await read(page);expect(after.session.elapsedSeconds-before.session.elapsedSeconds).toBeGreaterThan(.1);expect(after.session.elapsedSeconds-before.session.elapsedSeconds).toBeLessThan(.22);expect(Math.hypot(after.position.x-before.position.x,after.position.y-before.position.y,after.position.z-before.position.z)).toBeLessThan(3);}
     await expect(page.locator('#app')).toHaveAttribute('data-camera',camera);await noScroll(page);

@@ -283,22 +283,69 @@
 .app .brand .brand-name small{font-size:9px;letter-spacing:.075em}
 /* Nine courses in a short landscape window: three columns, so no card reaches the camera buttons. */
 @media(max-height:500px) and (min-width:600px){
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])){grid-template-columns:minmax(0,.6fr) minmax(0,1fr);gap:12px}
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:8px 10px}
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) .flow-selected-course h3{font-size:16px}
- .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"]){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(46px,auto);gap:6px}
- .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"]) .flow-course-card{padding:5px 6px}
- .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"]) .flow-course-description strong{font-size:clamp(11px,1.65vw,15px)}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])){grid-template-columns:minmax(0,.6fr) minmax(0,1fr);gap:12px}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);padding:8px 10px}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) .flow-selected-course h3{font-size:16px}
+ .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"]){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(46px,auto);gap:6px}
+ .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"]) .flow-course-card{padding:5px 6px}
+ .app[data-start-flow=on] .flow-course-cards:is([data-course-count="9"],[data-course-count="10"]) .flow-course-description strong{font-size:clamp(11px,1.65vw,15px)}
 }
 /* The fifth row of cards takes the map's height on small phones, so the map moves beside the text. */
 @media(max-height:700px) and (max-width:599px){
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px 10px}
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) #start-flow-course-preview{grid-column:2;grid-row:1/-1}
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) #start-flow-selected-course-detail{grid-column:1;grid-row:2;align-self:end}
- .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"],[data-course-count="15"])) #start-flow-selected-course-best{grid-column:1;grid-row:3}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) .flow-selected-course{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px 10px}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) #start-flow-course-preview{grid-column:2;grid-row:1/-1}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) #start-flow-selected-course-detail{grid-column:1;grid-row:2;align-self:end}
+ .app[data-start-flow=on] .flow-course-stage:has(:is([data-course-count="9"],[data-course-count="10"])) #start-flow-selected-course-best{grid-column:1;grid-row:3}
 }
-/* More courses than fit: only the list scrolls, the chosen course and the buttons stay in place. */
-.app[data-start-flow=on] .flow-course-cards[data-course-count="15"]{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;padding:2px;scrollbar-width:thin}
-@media (orientation:portrait){.app[data-start-flow=on] .flow-course-stage:has([data-course-count="15"]){grid-template-rows:minmax(196px,1fr) minmax(0,auto)}}
-@media (orientation:portrait) and (min-height:701px){.app[data-start-flow=on] .flow-course-stage:has([data-course-count="15"]){grid-template-rows:minmax(270px,1fr) minmax(0,auto)}}
-@media (orientation:landscape){.app[data-start-flow=on] .flow-course-cards[data-course-count="15"]{min-height:0;max-height:100%}}
+/* The stage route: today's course on top, the climb to the Sierra below it, the remaining courses in the same place on request. */
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]){grid-template-rows:minmax(0,1fr) minmax(150px,.52fr)}
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) .flow-selected-course{order:2;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px}
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) .flow-selected-course h3{font-size:18px}
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) #start-flow-course-preview{grid-column:2;grid-row:1/-1}
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) #start-flow-selected-course-detail{grid-column:1;grid-row:2;align-self:end;min-height:0;overflow:hidden}
+.app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) #start-flow-selected-course-best{grid-column:1;grid-row:3}
+.app[data-start-flow=on] .flow-course-cards[data-layout=route]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:8px;min-height:0}
+.app[data-start-flow=on] .flow-route-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.app[data-start-flow=on] .flow-route-top .flow-course-card{background:var(--flow-surface);border-color:#b6cdd2}
+.app[data-start-flow=on] .flow-route-top .flow-course-card[aria-pressed=true]{border-color:var(--flow-action);background:#dcefee}
+.app[data-start-flow=on] .flow-course-cards :is(.flow-route-map,.flow-course-others)[hidden]{display:none}
+.app[data-start-flow=on] .flow-route-map{position:relative;min-height:0;max-width:520px;width:100%;justify-self:center}
+.app[data-start-flow=on] .flow-route-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.app[data-start-flow=on] .flow-route-line path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.app[data-start-flow=on] .flow-route-ahead{stroke:#8aa9b4;stroke-width:4;stroke-dasharray:1 10}
+.app[data-start-flow=on] .flow-route-done{stroke:#2f7f5f;stroke-width:4}
+.app[data-start-flow=on] .flow-route-line[data-way=wide]{display:none}
+.app[data-start-flow=on] .flow-route-stop{position:absolute;left:var(--tx);top:var(--ty);width:44px;height:44px;margin:-22px;padding:0;touch-action:manipulation}
+.app#app button.flow-route-stop,.app#app button.flow-route-stop:is(:hover,:active,[aria-pressed=true]):not(:disabled){border:0;border-radius:50%;background:transparent;box-shadow:none;color:var(--flow-ink)}
+.app[data-start-flow=on] .flow-route-number{position:absolute;inset:2px;display:grid;place-items:center;border-radius:50%;border:2px solid #6d8f9c;background:var(--flow-surface);font-size:17px;font-weight:700;line-height:1}
+.app[data-start-flow=on] .flow-route-number svg{width:24px;height:24px;fill:currentColor}
+.app[data-start-flow=on] .flow-route-stop[data-state=cleared] .flow-route-number{background:#2f7f5f;border-color:#2f7f5f;color:#fff}
+.app[data-start-flow=on] .flow-route-stop[data-state=next] .flow-route-number{background:#ffd36b;border-color:#a87412;color:#3d2b05}
+.app[data-start-flow=on] .flow-route-stop[aria-pressed=true] .flow-route-number{box-shadow:0 0 0 3px var(--flow-sky),0 0 0 6px var(--flow-action)}
+.app[data-start-flow=on] .flow-route-words{position:absolute;top:50%;left:54px;transform:translateY(-50%);display:flex;flex-direction:column;white-space:nowrap;text-align:left}
+.app[data-start-flow=on] .flow-route-stop[data-side=left] .flow-route-words{left:auto;right:54px;text-align:right}
+.app[data-start-flow=on] .flow-route-words strong{font-size:14px;line-height:1.25;font-weight:700;padding:0 3px;background:#dcebf1d9;border-radius:4px}
+.app[data-start-flow=on] .flow-route-words small{font-size:11px;line-height:1.25;padding:0 3px;color:#3f6472}
+.app[data-start-flow=on] .flow-route-words small:empty{display:none}
+.app[data-start-flow=on] .flow-route-stop[data-state=next] small{color:#7a5206;font-weight:650}
+.app[data-start-flow=on] .flow-route-stop[aria-pressed=true] strong{color:#0d6478}
+.app[data-start-flow=on] .flow-course-others{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(52px,auto);align-content:start;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px;scrollbar-width:thin}
+@media(max-height:700px) and (max-width:599px){
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]){grid-template-rows:minmax(0,1fr) 150px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) .flow-selected-course{padding:8px 12px}
+ .app[data-start-flow=on] .flow-course-cards[data-layout=route]{gap:6px}
+}
+@media(max-height:500px) and (min-width:600px){
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]){grid-template-columns:minmax(0,.66fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) .flow-selected-course{order:0;padding:8px 10px;gap:4px 8px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) .flow-selected-course h3{font-size:16px}
+ .app[data-start-flow=on] .flow-course-stage:has([data-layout=route]) :is(#start-flow-course-preview,#start-flow-course-preview svg){overflow:visible}
+ .app[data-start-flow=on] .flow-route-top .flow-course-card{min-height:44px}
+ .app[data-start-flow=on] .flow-route-map{max-width:none}
+ .app[data-start-flow=on] .flow-route-line[data-way=tall]{display:none}
+ .app[data-start-flow=on] .flow-route-line[data-way=wide]{display:block}
+ .app[data-start-flow=on] .flow-route-stop{left:var(--wx);top:var(--wy)}
+ .app[data-start-flow=on] .flow-route-stop .flow-route-words,.app[data-start-flow=on] .flow-route-stop[data-side=left] .flow-route-words{left:50%;right:auto;top:44px;transform:translateX(-50%);text-align:center}
+ .app[data-start-flow=on] .flow-route-words strong{font-size:12px}
+ .app[data-start-flow=on] .flow-course-others{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(46px,auto);gap:6px}
+}

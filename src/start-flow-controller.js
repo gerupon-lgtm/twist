@@ -12,7 +12,8 @@ export function createStartFlowController({ui,map,pwa,preferences,briefingPrefer
     if(countdownSession!==null)actions.countdownAudio?.({type:'cancel',session:countdownSession});
     countdownSession=null;token++;clearTimeout(timer);timer=null;if(step==='title')show('title',{loading:false,disabled:false});
   }
-  function courses(){cancel();ui.setCourses(actions.courseCards());show('courses',{selectedCourseId:read().course.id,camera:read().camera,playMode:read().mode});}
+  /** recommend: entering from the title, or after clearing a step of the route, moves on to the next step. */
+  function courses({recommend=null}={}){cancel();if(recommend)actions.recommendCourse?.(recommend);ui.setCourses(actions.courseCards());show('courses',{selectedCourseId:read().course.id,camera:read().camera,playMode:read().mode});}
   function pose(message='楽な持ち方で構えて、ボタンを押してください。',error=''){
     show('pose',{title:'構える',description:message,message,note:preferences.get().inputMethod==='practice'?'画面の操作で飛行します。':'この持ち方を操作の中立にします。',error,disabled:false,loading:false,inputMethod:preferences.get().inputMethod});
     pwa.showOrientationNotice?.();
@@ -71,14 +72,14 @@ export function createStartFlowController({ui,map,pwa,preferences,briefingPrefer
         record.begin(now(),{tutorialShown:firstTime,firstTime});
         const request=pwa.requestFullscreen({source:'title'});record.fullscreen(pwa.report());await request;
         if(generation!==token||document.hidden)return;record.fullscreen(pwa.report());
-        if(firstTime){tutorialIndex=0;tutorialFrom='first';show('tutorial',{slide:0,index:0});}else courses();break;
+        if(firstTime){tutorialIndex=0;tutorialFrom='first';show('tutorial',{slide:0,index:0});}else courses({recommend:'title'});break;
       }
       case 'help':cancel();helpReturn=step==='pause'?'pause':'title';tutorialIndex=0;tutorialFrom='help';show('tutorial',{slide:0,index:0});break;
       case 'tutorial-next':
         if(tutorialIndex<2){tutorialIndex++;show('tutorial',{slide:tutorialIndex,index:tutorialIndex});}
-        else{preferences.markTutorialSeen();tutorialFrom==='help'?show(helpReturn,{description:read().pauseReason}):courses();}break;
+        else{preferences.markTutorialSeen();tutorialFrom==='help'?show(helpReturn,{description:read().pauseReason}):courses({recommend:'title'});}break;
       case 'tutorial-back':tutorialIndex=Math.max(0,tutorialIndex-1);show('tutorial',{slide:tutorialIndex,index:tutorialIndex});break;
-      case 'tutorial-skip':preferences.markTutorialSeen();tutorialFrom==='help'?show(helpReturn,{description:read().pauseReason}):courses();break;
+      case 'tutorial-skip':preferences.markTutorialSeen();tutorialFrom==='help'?show(helpReturn,{description:read().pauseReason}):courses({recommend:'title'});break;
       case 'course-select':actions.selectCourse(value);courses();break;
       case 'course-start':beginFresh();break;
       case 'camera-select':if(step!=='courses'&&(value==='overlay'||read().camera==='overlay'))break;actions.setCamera(value);preferences.setCamera(read().camera);settings();break;
@@ -101,7 +102,7 @@ export function createStartFlowController({ui,map,pwa,preferences,briefingPrefer
       case 'settings':returnStep=step==='countdown'?'pose':step;cancel();if(['waiting','ready','error'].includes(read().phase))actions.cancelPending(fresh);actions.openSettings();show('settings',{section:value});break;
       case 'settings-close':actions.closeSettings();if(returnStep==='courses')courses();else if(returnStep==='pose')pose();else if(returnStep==='pause')show('pause',{description:read().pauseReason});else if(returnStep==='result')show('result',resultData);else show('title');break;
       case 'retry':beginFresh({preserveSession:read().state.grounded,retry:true});break;
-      case 'course-exit':if(read().phase==='complete'||read().state.grounded){actions.endFlight();courses();}else show('confirm-exit');break;
+      case 'course-exit':if(read().phase==='complete'||read().state.grounded){const recommend=read().phase==='complete'?'cleared':null;actions.endFlight();courses({recommend});}else show('confirm-exit');break;
       case 'confirm-exit':case 'confirm-course-exit':cancel();actions.endFlight();courses();break;
       case 'cancel-exit':case 'confirm-cancel':show('pause',{description:read().pauseReason});break;
       case 'copy':actions.copyResult();break;
