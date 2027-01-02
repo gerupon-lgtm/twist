@@ -25,14 +25,6 @@
 .app[data-start-flow=on] .flow-title{width:min(620px,100%);grid-template-rows:auto minmax(160px,1fr) auto auto auto;gap:12px;text-align:left}
 .app[data-start-flow=on] .flow-title-copy{grid-row:1;z-index:1}
 .app[data-start-flow=on] .flow-title-art{grid-row:2;position:relative;min-height:0;isolation:isolate;pointer-events:none}
-.app[data-start-flow=on] .flow-title-route{position:absolute;inset:0;width:100%;height:100%;fill:var(--flow-surface);stroke:var(--flow-target);stroke-width:3;overflow:visible}
-.app[data-start-flow=on] .flow-title-art .flow-route{fill:none;stroke:var(--flow-action);stroke-opacity:.45;stroke-width:2;stroke-dasharray:5 6}
-.app[data-start-flow=on] .flow-title-target{stroke-width:2.4;stroke-linejoin:round}
-.app[data-start-flow=on] .flow-title-target .flow-target-halo{fill:none;opacity:.32;stroke-width:1.5}
-.app[data-start-flow=on] .flow-title-target .flow-target-core{fill:none;stroke-width:1.5}
-.app[data-start-flow=on] .flow-title-art .flow-exit{fill:none;stroke:var(--flow-exit);stroke-width:2.8;stroke-linejoin:round}
-.app[data-start-flow=on] .flow-exit .flow-exit-depth{fill:var(--flow-exit);fill-opacity:.14;stroke:none}
-.app[data-start-flow=on] .flow-exit .flow-exit-threshold{stroke-width:1.5;opacity:.65}
 .app[data-start-flow=on] .flow-title-aircraft{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;user-select:none}
 .app[data-start-flow=on] .flow-title-copy h1{font-size:clamp(48px,13.5vw,76px);font-weight:800;line-height:.9;letter-spacing:-.055em;color:var(--flow-ink)}
 .app[data-start-flow=on] .flow-title-copy>p{margin-top:12px;font-size:15px;letter-spacing:.015em}
@@ -369,4 +361,20 @@
 @media(max-height:500px) and (min-width:600px){
  .app[data-start-flow=on] .simple-settings{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  .app[data-start-flow=on] .simple-settings-group:first-child{grid-row:1/4}
+}
+/* Title: climbing towards the Sierra in the morning. The picture fills the screen behind the title alone. */
+.app[data-start-flow=on] .flow-title-mountains{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:62% 100%;pointer-events:none;user-select:none}
+.app[data-start-flow=on] .start-flow-panel[data-step=title]{z-index:8;isolation:isolate;background:#8fc6de}
+.app[data-start-flow=on] .start-flow-panel[data-step=title]::after{content:'';position:absolute;z-index:-1;inset:auto 0 0;height:min(46%,330px);background:linear-gradient(#12303f00,#12303fc7 62%);pointer-events:none}
+.app[data-start-flow=on] .flow-title-copy h1,.app[data-start-flow=on] .flow-title-copy>p{color:#14324a}
+.app[data-start-flow=on] .flow-title-copy h1 span{color:#075468}
+.app[data-start-flow=on] .flow-title-copy>p{font-weight:600}
+.app#app .flow-title #start-flow-start{min-height:66px;background:#ffd36b;border-color:#ffe3a3;color:#33240a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-weight:750}
+.app[data-start-flow=on] #start-flow-start-next{font-size:13px;font-weight:600;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app[data-start-flow=on] #start-flow-start-next[hidden]{display:none}
+.app[data-start-flow=on] .flow-title-credit,.app[data-start-flow=on] #start-flow-version,.app[data-start-flow=on] #start-flow-title-platform .installation-advice{color:#eef6f8}
+@media(max-height:500px) and (min-width:600px){
+ .app[data-start-flow=on] .flow-title-mountains{object-position:50% 30%}
+ .app[data-start-flow=on] .start-flow-panel[data-step=title]::after{height:34%}
+ .app#app .flow-title #start-flow-start{min-height:58px}
 }

@@ -1307,7 +1307,8 @@ function setupStartFlow(){
       void flowCoordinator.action('briefing-mode','every');void flowCoordinator.action('input-method','sensor');
     },
   };
-  flowUI=createStartFlowPanel({enabled:true,dev:flowDev,simple,onAction:(name,value)=>{void flowCoordinator?.action(name,value);}});
+  const nextCourse=()=>{if(playMode!=='flight')return null;const id=linkedCourse?null:nextRouteStep();return id?getCourse(id).choiceLabel??getCourse(id).name:selectedCourse.choiceLabel??selectedCourse.name;};
+  flowUI=createStartFlowPanel({enabled:true,dev:flowDev,simple,nextCourse,onAction:(name,value)=>{void flowCoordinator?.action(name,value);}});
   briefingUI=createBriefingPanel({root:app,onClose:info=>flowCoordinator?.mapClosed(info),onSignal:signal=>feedback.briefingAudio(signal)});
   flowCoordinator=createStartFlowController({ui:flowUI,map:briefingUI,pwa,preferences:startPreferences,briefingPreferences,record:startRecord,
     read:()=>({phase,mode:playMode,camera:cameraMode,steering:flightSteering,input:inputMode,course:selectedCourse,state:stage?.getStatus()??{grounded:false},pauseReason:lastPauseReason,result:{newBest:phase==='complete'&&courseTime?.newBest===true}}),

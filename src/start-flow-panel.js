@@ -23,18 +23,20 @@ const cameraPicker=id=>`<div id="${id}" class="flow-camera-picker" role="group" 
 const phoneDiagram=kind=>`<svg class="flow-tutorial-diagram" viewBox="0 0 260 160" aria-hidden="true"><path class="flow-diagram-horizon" d="M22 120H238"/><g class="flow-phone flow-phone-${kind}"><rect x="91" y="24" width="78" height="116" rx="12"/><rect x="99" y="37" width="62" height="82" rx="4"/><path d="M119 30H141M123 130H137"/></g>${kind==='pitch'?'<path class="flow-diagram-arrow" d="M52 105V52m-13 15 13-15 13 15M208 55v53m-13-15 13 15 13-15"/>':kind==='bank'?'<path class="flow-diagram-arrow" d="M39 50v56m-12-15 12 15 12-15M221 108V52m-12 15 12-15 12 15"/>':'<path class="flow-diagram-arrow" d="M39 76H221m-15-12 15 12-15 12"/><circle class="flow-diagram-knob" cx="192" cy="76" r="12"/>'}</svg>`;
 
 /** Screen rendering only. The caller owns permissions, persistence and flight. */
-export function createStartFlowPanel({enabled=true,dev=false,simple=null,onAction=()=>{}}={}){
+export function createStartFlowPanel({enabled=true,dev=false,simple=null,nextCourse=()=>null,onAction=()=>{}}={}){
   if(!enabled)return {show(){},hide(){},setCourses(){},setSettings(){},refreshPlayControls(){},get element(){return null;}};
   const app=$('app');
   const aircraftImage=new URL('./menu-aircraft.webp',document.baseURI);aircraftImage.searchParams.set('v',APP_VERSION);
+  const mountainImage=new URL('./title-mountains.webp',document.baseURI);mountainImage.searchParams.set('v',APP_VERSION);
   app.dataset.startFlow='on';
   const root=document.createElement('section');root.id='start-flow-panel';root.className='start-flow-panel';root.hidden=true;
   root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.dataset.step='title';
   root.innerHTML=`
     <section class="flow-screen flow-title" data-flow-screen="title" aria-labelledby="start-flow-title-heading" hidden>
-      <div class="flow-title-art" aria-hidden="true"><svg class="flow-title-route" viewBox="0 0 420 320"><path class="flow-route" d="M-12 291 102 225 78 134 239 73 361 113 431 21"/>${titleTarget(102,225)}${titleTarget(78,134)}${titleTarget(239,73)}<g class="flow-exit"><path class="flow-exit-depth" d="M343 137V92h36v45l-6-6V101h-24v30Z"/><path d="M343 137V92h36v45M349 131V101h24v30"/><path class="flow-exit-threshold" d="M339 139h44"/></g></svg><img class="flow-title-aircraft" src="${aircraftImage.href}" alt="" width="768" height="768" decoding="async" draggable="false"></div>
+      <img class="flow-title-mountains" src="${mountainImage}" alt="" aria-hidden="true" decoding="async" draggable="false">
+      <div class="flow-title-art" aria-hidden="true"><img class="flow-title-aircraft" src="${aircraftImage.href}" alt="" width="768" height="768" decoding="async" draggable="false"></div>
       <div class="flow-title-copy"><h1 id="start-flow-title-heading">TWIST <span>VECTOR</span></h1><p>Tilt to Play.</p></div>
-      <div class="flow-title-actions">${button('start-flow-start','start','はじめる','primary')}<div class="flow-inline-actions">${button('start-flow-title-settings','settings',titleIcon('settings')+'<span>設定</span>','text')}${button('start-flow-title-help','help',titleIcon('help')+'<span>遊び方</span>','text')}</div></div>
+      <div class="flow-title-actions">${button('start-flow-start','start','<span id="start-flow-start-label">はじめる</span><small id="start-flow-start-next" hidden></small>','primary')}<div class="flow-inline-actions">${button('start-flow-title-settings','settings',titleIcon('settings')+'<span>設定</span>','text')}${button('start-flow-title-help','help',titleIcon('help')+'<span>遊び方</span>','text')}</div></div>
       <footer class="flow-title-credit"><span class="flow-author-signature">SIKUMI LAB</span><small id="start-flow-version"></small></footer>
       <div id="start-flow-title-platform" class="flow-platform"></div>
     </section>
@@ -223,7 +225,7 @@ export function createStartFlowPanel({enabled=true,dev=false,simple=null,onActio
     if(next==='courses'&&changed)requestAnimationFrame(showSelectedCard);
     if(next==='courses')renderSelectedCourse();
     const screen=root.querySelector(`[data-flow-screen="${next}"]`);if(screen?.getAttribute('aria-labelledby'))root.setAttribute('aria-labelledby',screen.getAttribute('aria-labelledby'));
-    if(next==='title'){text('start-flow-version',data.version?`v${String(data.version).replace(/^v/,'')}`:document.querySelector('.version b')?.textContent??'');$('start-flow-start').disabled=Boolean(data.loading||data.disabled);text('start-flow-start',data.loading?'準備しています…':'はじめる');}
+    if(next==='title'){text('start-flow-version',data.version?`v${String(data.version).replace(/^v/,'')}`:document.querySelector('.version b')?.textContent??'');$('start-flow-start').disabled=Boolean(data.loading||data.disabled);text('start-flow-start-label',data.loading?'準備しています…':'はじめる');const nextStep=data.loading?null:nextCourse();text('start-flow-start-next',nextStep?`つぎは ${nextStep}`:'');$('start-flow-start-next').hidden=!nextStep;}
     if(next==='tutorial'){
       const index=Math.max(0,Math.min(2,data.slide??data.index??0)),slide=index===1&&settings.steering==='wrist'?{title:'手首を回して、旋回',text:'楽な持ち方を中立に合わせます。手首を右へ回すと右旋回、戻すと翼が水平へ。前腕の方向はスマホの持ち方から推定します。',kind:'bank'}:index===1&&settings.steering==='twist'?{title:'水平のまま回して、旋回',text:'時計回りに回すと右へ、反時計回りなら左へ。中立へ戻すと、翼も水平へ戻ります。',kind:'bank'}:slides[index];root.dataset.slide=String(index);text('start-flow-tutorial-count',`${index+1} / 3`);text('start-flow-tutorial-title',slide.title);text('start-flow-tutorial-text',slide.text);$('start-flow-tutorial-picture').innerHTML=phoneDiagram(slide.kind);$('start-flow-tutorial-back').disabled=index===0;text('start-flow-tutorial-next',index===2?'コースを選ぶ':'次へ');
     }
