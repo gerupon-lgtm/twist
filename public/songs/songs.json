@@ -1,6 +1,141 @@
 {
-  "flight": [],
-  "start": [],
-  "gameover": [],
-  "clear": []
+ "tracks": {
+  "bgm01": {
+   "kind": "flight",
+   "title": "Ignition Sky",
+   "file": "bgm01-ignition-sky-14.mp3",
+   "loopFrames": 4105305
+  },
+  "bgm02": {
+   "kind": "flight",
+   "title": "Overdrive Horizon",
+   "file": "bgm02-overdrive-horizon-12.mp3",
+   "loopFrames": 4354558
+  },
+  "bgm03": {
+   "kind": "flight",
+   "title": "Steel Advance",
+   "file": "bgm03-steel-advance-18.mp3",
+   "loopFrames": 4370170
+  },
+  "bgm04": {
+   "kind": "flight",
+   "title": "黎明の航跡",
+   "file": "bgm04-reimei-no-koseki-v6.mp3",
+   "loopFrames": 4576860
+  },
+  "bgm05": {
+   "kind": "flight",
+   "title": "嵐を越えて",
+   "file": "bgm05-arashi-wo-koete-11.mp3",
+   "loopFrames": 4456423
+  },
+  "start01": {
+   "kind": "start",
+   "title": "Catapult",
+   "file": "start01-catapult-02.mp3"
+  },
+  "start02": {
+   "kind": "start",
+   "title": "Quick Silver",
+   "file": "start02-quick-silver-03a.mp3"
+  },
+  "start03": {
+   "kind": "start",
+   "title": "Cold Start",
+   "file": "start03-cold-start-03b.mp3"
+  },
+  "clear01": {
+   "kind": "clear",
+   "title": "閃光の帰還",
+   "file": "clear01-senko-no-kikan-hr02.mp3"
+  },
+  "clear02": {
+   "kind": "clear",
+   "title": "Blue Arc",
+   "file": "clear02-blue-arc.mp3"
+  },
+  "clear03": {
+   "kind": "clear",
+   "title": "High Gear",
+   "file": "clear03-high-gear.mp3"
+  },
+  "over01": {
+   "kind": "gameover",
+   "title": "Afterimage",
+   "file": "over01-afterimage-03a.mp3"
+  },
+  "over02": {
+   "kind": "gameover",
+   "title": "Black Box",
+   "file": "over02-black-box-02.mp3"
+  },
+  "over03": {
+   "kind": "gameover",
+   "title": "Signal Lost",
+   "file": "over03-signal-lost.mp3"
+  }
+ },
+ "default": {
+  "flight": [
+   "bgm01",
+   "bgm02",
+   "bgm03",
+   "bgm04",
+   "bgm05"
+  ],
+  "start": [
+   "start01",
+   "start02",
+   "start03"
+  ],
+  "clear": [
+   "clear01",
+   "clear02",
+   "clear03"
+  ],
+  "gameover": [
+   "over01",
+   "over02",
+   "over03"
+  ]
+ },
+ "courses": {
+  "stage1": {
+   "flight": "bgm01",
+   "start": "start01",
+   "clear": "clear02",
+   "gameover": "over01"
+  },
+  "stage2": {
+   "flight": "bgm02",
+   "start": "start02",
+   "clear": "clear03",
+   "gameover": "over02"
+  },
+  "stage3": {
+   "flight": "bgm03",
+   "start": "start03",
+   "clear": "clear02",
+   "gameover": "over03"
+  },
+  "stage4": {
+   "flight": "bgm05",
+   "start": "start02",
+   "clear": "clear03",
+   "gameover": "over02"
+  },
+  "stage5": {
+   "flight": "bgm01",
+   "start": "start01",
+   "clear": "clear01",
+   "gameover": "over01"
+  },
+  "sierra4": {
+   "flight": "bgm04",
+   "start": "start03",
+   "clear": "clear01",
+   "gameover": "over03"
+  }
+ }
 }

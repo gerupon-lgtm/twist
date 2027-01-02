@@ -2,6 +2,7 @@ import workletUrl from './audio-worklet.js?worker&url';
 import {validSonicTransition} from './supersonic-model.js';
 import {COUNTDOWN_AUDIO,validCountdownSession,validCountdownCue} from './countdown-audio.js';
 import {BRIEFING_AUDIO,briefingCue} from './briefing-audio.js';
+import {masterOutput} from './master-output.js';
 import {createButtonSound} from './button-sound.js';
 import {createPullUpVoice} from './pull-up-voice.js';
 
@@ -17,7 +18,7 @@ export function createGameAudio(){
   let briefingSession=null,briefingAcknowledged=null,lastBriefingSession=0;
   const briefingVisible=()=>typeof document==='undefined'||!document.hidden;
   const briefingNeedsSound=()=>Boolean(briefingSession&&(briefingSession.needsFuture||briefingSession.sounding));
-  let songHeld=false;
+  let songHeld=false,effectsBus=null,effectsLevel=1;
   const idle=()=>!songHeld&&!wanted&&!countdownSession&&!briefingNeedsSound()&&!buttons.active();
   const buttons=createButtonSound({ensureContext,canSuspend:idle});
   function ensureContext(){
@@ -44,7 +45,7 @@ export function createGameAudio(){
           await context.audioWorklet.addModule(workletUrl);
           if(disposed)return;
           node=new AudioWorkletNode(context,'twist-audio',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
-          node.connect(context.destination);
+          effectsBus=context.createGain?.()??null;if(effectsBus){effectsBus.gain.value=effectsLevel;node.connect(effectsBus);effectsBus.connect(masterOutput(context));}else node.connect(masterOutput(context));
           node.port.onmessage=({data})=>{
             if(data.type==='metrics'){load=data.load;maxLoad=Math.max(maxLoad,load);peak=data.peak;musicActive=Boolean(data.music);varioActive=wanted&&Boolean(data.vario);musicSchedule=data.musicSchedule??null;speedSound=data.speedSound??null;}
             if(data.navigation)navigationAcknowledged=data.navigation;
@@ -219,6 +220,7 @@ export function createGameAudio(){
     stopMusic(){musicSession++;musicPending=[];scheduleTime=null;cancelledMusicTags.clear();post({type:'musicStop',session:musicSession});},
     setMusicGain(gain){post({type:'musicGain',gain});},
     configure(settings){
+      effectsLevel=(settings.sfxVolume??100)/100;if(effectsBus)effectsBus.gain.value=effectsLevel;
       if(lastState)lastState={...lastState,settings:{...settings}};
       if(briefingSession)briefingSession.settings={...settings};
       post({type:'settings',settings});

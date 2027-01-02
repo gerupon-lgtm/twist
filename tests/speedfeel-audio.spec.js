@@ -50,23 +50,3 @@ test('native worklet applies beat-aligned AB drums while base MIDI continues, an
   await expect.poll(async()=>(await probe(page)).audio.contextState,poll).toBe('suspended');expect((await probe(page)).music.afterburnerMusic.pending).toBe(false);
   await page.evaluate(()=>window.__speedfeelProbe.audio.dispose());expect(errors).toEqual([]);
 });
-
-test('earned game fuel and trusted throttle input drive the native AB music layer and return to the same base song',async({page})=>{
-  test.setTimeout(30000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(()=>{localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:true,bgm:true,sfx:true,vario:false,vibration:false,abMusic:true}));localStorage.setItem('twist.flight-settings.v1',JSON.stringify({audioGuidance:false}));});
-  await page.goto('/?mode=flight&course=legacy&camera=overlay&pitch=rate');
-  expect((await music(page)).afterburnerMusic.active).toBe(false);
-  await page.locator('#practice-button').click();await expect.poll(async()=>(await music(page)).playing,poll).toBe(true);
-  await expect(page.locator('#collection-count')).toHaveText('1',{timeout:12000});await page.waitForTimeout(350);
-  const original=await music(page),input=page.locator('#throttle-input');await input.press('End');await expect(input).toHaveValue('120');
-  await expect.poll(async()=>(await music(page)).afterburnerMusic.active,poll).toBe(true);
-  const boosted=await music(page);expect(boosted.trackId).toBe(original.trackId);expect(boosted.position).toBeGreaterThan(original.position);
-  await input.press('PageDown');await input.press('PageDown');await expect(input).toHaveValue('100');
-  await expect.poll(async()=>(await music(page)).afterburnerMusic.requested,poll).toBe(false);
-  await expect.poll(async()=>(await music(page)).afterburnerMusic.active,{timeout:9000}).toBe(false);
-  const restored=await music(page);expect(restored.current).toBe('flight');expect(restored.trackId).toBe(original.trackId);expect(restored.position).toBeGreaterThan(boosted.position);expect(restored.playedTracks).toEqual(original.playedTracks);
-  await page.locator('#pause-button').click();await expect.poll(async()=>(await music(page)).playing,poll).toBe(false);
-  await page.locator('#flight-adjustments > summary').click();await page.locator('#feedback-abMusic').uncheck();await page.locator('#start-button').click();
-  await expect.poll(async()=>(await music(page)).playing,poll).toBe(true);expect((await music(page)).afterburnerMusic.enabled).toBe(false);expect((await music(page)).afterburnerMusic.active).toBe(false);
-  expect(errors).toEqual([]);
-});

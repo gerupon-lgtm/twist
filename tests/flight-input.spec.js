@@ -176,8 +176,8 @@ for(const display of ['bank','fixed']) test(`angle input can fly the full course
   await page.locator('#result-copy').click();
   const report=await page.evaluate(()=>JSON.parse(window.copied));
   expect(report.result).toBe('clear');expect(report.display).toBe(display);await expect(page.locator('#result-outcome')).toHaveText('クリア');
-  await expect.poll(async()=>{await page.clock.runFor(50);return JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-music')).current;}).toBe('clear');
-  expect(JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-music')).track).toBe('突破の凱歌');
+  await expect.poll(async()=>{await page.clock.runFor(50);return JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-songs')).current;}).toBe('clear');
+  expect(JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-songs')).track).toBe('突破の凱歌');
   expect(report.stats.elapsedSeconds).toBeGreaterThan(10);expect(report.stats.groundContacts).toBe(display==='bank'?1:0);expect(report.stats.legs).toBe(display==='bank'?2:1);expect(report.lastLeg.groundContacts).toBe(0);
   await expect(page.locator('#result-last-contacts')).toHaveText('0回');
   await page.screenshot({path:'test-results/v0113-clear-record.png'});

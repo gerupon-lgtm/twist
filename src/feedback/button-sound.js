@@ -1,5 +1,7 @@
 import {PsgStage} from '../vendor/scc/core/psg-stage.js';
 import {WindowConverter} from '../vendor/scc/core/window-converter.js';
+import {masterOutput} from './master-output.js';
+import {CHIP_LIFT} from './chip-mixer.js';
 import {SCC_COMPAT} from '../vendor/scc/core/config.js';
 
 /** An isolated PSG voice: it cannot overwrite flight warnings or music. */
@@ -57,8 +59,8 @@ export function createButtonSound({ensureContext,canSuspend,visible=()=>!documen
       lastResumeMs=now()-gestureAt;
       if(!visible()||context.state!=='running'||lastResumeMs>deadline){rest(context);return reject('late');}
       prepare(settings);
-      const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;gain.gain.value=settings.volume/100;
-      source.connect(gain);gain.connect(context.destination);const voice={source,gain};voices.add(voice);
+      const source=context.createBufferSource(),gain=context.createGain();source.buffer=buffer;gain.gain.value=settings.volume/100*CHIP_LIFT*(settings.sfxVolume??100)/100;
+      source.connect(gain);gain.connect(masterOutput(context));const voice={source,gain};voices.add(voice);
       source.onended=()=>{source.disconnect();gain.disconnect();voices.delete(voice);rest(context);};
       source.start();played++;lastReason='played';return true;
     }).catch(()=>{if(pending===generation){pending=null;rest(context);}return reject('unavailable');});

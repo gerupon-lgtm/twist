@@ -15,9 +15,9 @@ test('earlier sound choices carry over while earlier fine adjustments stay unuse
   assert.equal(loadSimpleSettings(storage).bgm,true);assert.equal(storage.values['twist.flight-settings.v1'],flight);assert.equal(storage.values['twist.feedback-settings.v1'],audio);
   assert.equal(loadSimpleSettings(store({'twist.feedback-settings.v1':'{"sound":false}'})).effects,false);
 });
-test('sound choices are independent, and several tunes play in turn',()=>{
+test('sound choices are independent',()=>{
   const quiet=simpleFeedbackSettings({...DEFAULT_SIMPLE_SETTINGS,effects:false});assert.equal(quiet.sound,true);assert.equal(quiet.bgm,true);
   for(const key of ['sfx','speedSound','vario','pullUpVoice','passbySound'])assert.equal(quiet[key],false,key);
   assert.equal(simpleFlightSettings({...DEFAULT_SIMPLE_SETTINGS,effects:false}).audioGuidance,false);
-  assert.equal(simpleFeedbackSettings({...DEFAULT_SIMPLE_SETTINGS,bgm:false,effects:false}).sound,false);assert.equal(quiet.musicSet,'current');
+  assert.equal(simpleFeedbackSettings({...DEFAULT_SIMPLE_SETTINGS,bgm:false,effects:false}).sound,false);
 });

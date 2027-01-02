@@ -14,7 +14,7 @@ for(const size of [{width:390,height:844},{width:360,height:640},{width:844,heig
  await page.locator('#hud-visual-help > summary').click();await page.locator('#hud-visual-help svg').scrollIntoViewIfNeeded();await expect(page.getByRole('img',{name:'白い実進路を青い案内へ近づける'})).toBeVisible();
  const diagram=await page.locator('#hud-visual-help svg').boundingBox();expect(diagram.width).toBeGreaterThan(200);expect(diagram.x).toBeGreaterThanOrEqual(0);expect(diagram.x+diagram.width).toBeLessThanOrEqual(size.width);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`.cache/v${APP_VERSION.replaceAll('.','')}-hud-symbol-help-${size.width}.png`});
-  await page.goto('/settings-guide.html?v='+APP_VERSION);await expect(page.locator('header')).toContainText('v'+APP_VERSION);await expect(page.locator('h1')).toContainText('早見表');await expect(page.locator('table')).toHaveCount(12);
+  await page.goto('/settings-guide.html?v='+APP_VERSION);await expect(page.locator('header')).toContainText('v'+APP_VERSION);await expect(page.locator('h1')).toContainText('早見表');await expect(page.locator('table')).toHaveCount(13);
   await expect(page.locator('main')).not.toContainText(/\[[^\n]+?\]\([^)\n]+\.md\)/);
   const steeringTable=page.locator('table').filter({hasText:'手首（おすすめ）'});await expect(steeringTable).toHaveCount(1);await expect(steeringTable.locator('tr')).toHaveCount(4);for(const label of ['ひねる','回す','手首（おすすめ）'])await expect(steeringTable).toContainText(label);
   await expect(page.locator('tr').filter({hasText:'旋回の中立範囲（手首）'})).toContainText('3°（0〜8°');await expect(page.locator('tr').filter({hasText:'旋回が最大になる手首の角度'})).toContainText('15°（5〜40°）');
@@ -28,16 +28,8 @@ test('problem lookup follows pitch/display/visibility changes made while adjustm
  await page.locator('#view-classic').click();await expect(page.locator('[data-jump-setting=radarRange]')).toHaveCount(0);await page.locator('#view-assisted').click();await expect(page.locator('[data-jump-setting=radarRange]')).toHaveCount(2);
 });
 
-test('music settings explain game, individual preview, upper-part engine and named clear choices',async({page})=>{
- await open(page);
- await expect(page.locator('#feedback-musicEngine')).toHaveValue('scc');await expect(page.locator('#feedback-clearTrackId')).toHaveValue('clear');
- await expect(page.locator('#feedback-help-musicSet')).toContainText('7曲');await expect(page.locator('#feedback-help-musicSet')).toContainText('試聴の選択は飛行中の曲を変えません');
- await expect(page.locator('#feedback-help-musicEngine')).toContainText('旋律・和音・ベース');await expect(page.locator('#feedback-help-musicEngine')).toContainText('ドラムは元の方式');await expect(page.locator('#feedback-help-musicEngine')).toContainText('先頭から');
- await expect(page.locator('#feedback-help-clearTrackId')).toContainText('効果音をオフにすると鳴りません');
- expect(await page.locator('#feedback-clearTrackId option').allTextContents()).toEqual(['突破の凱歌','凱旋の点火','鋼の勝利','閃光の帰還']);
- await expect(page.locator('#music-preview-track option')).toHaveCount(16);
- const gameOptions=await page.locator('#feedback-musicSet option').evaluateAll(options=>options.map(option=>option.value));for(const id of ['flight','flight2','brave'])expect(gameOptions).not.toContain(id);
- for(const id of ['feedback-musicEngine','feedback-clearTrackId','music-preview-track']){await page.locator('#'+id).scrollIntoViewIfNeeded();await expect(page.locator('#'+id)).toBeVisible();}
+test('song settings offer the recorded songs only, one by one, with an explanation',async({page})=>{
+ await open(page);await expect(page.locator('#music-preview-track option')).toHaveCount(14);await expect(page.locator('#feedback-flightSong')).toHaveValue('auto');await expect(page.locator('#feedback-flightSong option')).toHaveCount(6);
+ await expect(page.locator('#feedback-help-flightSong')).toContainText('ステージごと');await expect(page.locator('#feedback-sfxVolume')).toHaveValue('100');
+ for(const id of ['musicEngine','musicSet','clearTrackId','abMusic'])await expect(page.locator('#feedback-'+id)).toHaveCount(0);
 });
-
-useLegacyCourse(test);

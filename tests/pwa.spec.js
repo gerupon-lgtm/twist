@@ -170,7 +170,7 @@ for(const phase of ['intro','paused']) for(const leave of ['hidden','blur']) for
   await page.waitForTimeout(200);
   await expect(page.locator('#app')).toHaveAttribute('data-phase',phase);
   await expect(page.locator('#throttle-value')).toHaveText('0%');await expect(page.locator('#speed-value')).toHaveText('0.0');
-  expect(await page.locator('#feedback-diagnostics').getAttribute('data-music').then(s=>JSON.parse(s||'{}').playing||false)).toBe(false);
+  expect(await page.locator('#feedback-diagnostics').getAttribute('data-songs').then(s=>JSON.parse(s||'{}').playing||false)).toBe(false);
 });
 
 test('the sensor permission prompt may blur without cancelling the existing permission flow',async({page})=>{

@@ -117,6 +117,7 @@ const sonicBests=createSupersonicBestStore(courseStorage),sonicActivity=createSu
 let sonicPanel=null,instrumentHud=null;
 let passScenery=null,passTargetId=null,passCandidates=[];
 const feedback = createFeedbackController({simple:simpleSettings&&simpleFeedbackSettings(simpleSettings)});
+feedback.selectCourse(selectedCourse.id);
 const pwa = createPwaController({ getPhase: () => phase, pause, showDialog: dialog,allPlatforms:flowEnabled,isCountdownActive:()=>flowEnabled&&flowCoordinator?.snapshot().step==='countdown' });
 let inputMode = null;
 let freshFlight=true;
@@ -318,7 +319,7 @@ function applyVisibilityUI() {
   $('view-assisted').setAttribute('aria-pressed', String(assisted));
   $('view-classic').setAttribute('aria-pressed', String(!assisted));
   $('view-note').textContent = assisted ? 'レーダー、ピンクの光と白い輪、画面端の目標マーク。' : '従来の視野と景色。同じ位置で見え方を比べられます。';
-  $('home-link').href = `./?mode=${playMode}&view=${visibility}&steer=${flightSteering}&pitch=${pitchMode}&display=${flightDisplay}&camera=${cameraMode}&course=${selectedCourse.id}&music=${feedback.report().settings.musicSet}&v=${APP_VERSION}`;
+  $('home-link').href = `./?mode=${playMode}&view=${visibility}&steer=${flightSteering}&pitch=${pitchMode}&display=${flightDisplay}&camera=${cameraMode}&course=${selectedCourse.id}&v=${APP_VERSION}`;
 }
 
 function selectVisibility(next) {
@@ -541,7 +542,7 @@ function selectCourse(id){
   if(!stage||next===selectedCourse||['waiting','ready','running'].includes(phase))return;
   const resume=Boolean(inputMode)&&phase!=='error';
   permissionAttempt++;halt();pwa.clearOrientation();
-  selectedCourse=next;saveCourseChoice(courseStorage,next.id);
+  selectedCourse=next;feedback.selectCourse(next.id);saveCourseChoice(courseStorage,next.id);
   stage.dispose();
   try{stage=makeStage();if(sonicMode())sonicActivity.begin(stage.getStatus().supersonic);}
   catch(error){stage=null;setPhase('error');dialog({title:'コースを開けませんでした',description:'ページを再読み込みして、もう一度お試しください。',action:'再読み込みする',error:error.message});return;}

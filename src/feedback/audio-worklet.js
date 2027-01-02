@@ -1,4 +1,4 @@
-import { ChipMixer } from './chip-mixer.js';
+import {ChipMixer,CHIP_LIFT} from './chip-mixer.js';
 import { flightFeedback, sfxRegisters, pulseAt, EVENT_FEEDBACK,varioMaySound,afterburnerPhase,FEEDBACK_TUNING } from './model.js';
 import { advanceVarioPhase } from '../cockpit-aids.js';
 import { NAVIGATION_BURST_MS,navigationCue,navigationBlockReason } from './navigation-audio.js';
@@ -296,7 +296,7 @@ class TwistAudioProcessor extends AudioWorkletProcessor {
         const w=this.musicQueue[this.musicHead++];this.applyMusicWrite(w);
       }
       this.mixer.musicGain=this.musicPlaying?this.musicVolume:0;
-      this.mixer.sfxGain=this.settings.sfx?1:0;
+      this.mixer.sfxGain=this.settings.sfx?CHIP_LIFT:0;
       let fm=null;if(this.fmEnabled){if(this.fmBuffer.length!==left.length)this.fmBuffer=new Float32Array(left.length);this.fm.render(this.fmBuffer);fm=this.fmBuffer;}
       let impact=null,duck=null;
       if(this.sonic){

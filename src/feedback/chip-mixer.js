@@ -7,6 +7,9 @@ import { WindowConverter } from '../vendor/scc/core/window-converter.js';
 import { PostStage } from '../vendor/scc/core/post-stage.js';
 import { PsgDrums,DRUM_ADDR,DRUM_STOP_ADDR } from '../vendor/scc/engine/psg-drums.js';
 
+/** The chip sounds were balanced against quiet chip music. Recorded songs need them four times as loud;
+ * the sonic boom and the spoken warning were already loud enough and keep their level. */
+export const CHIP_LIFT=4;
 /** Separate PSG chips share a sample clock, not registers, drums or noise. */
 export class ChipMixer {
   constructor(rate=48000) {
@@ -51,7 +54,7 @@ export class ChipMixer {
   mixImpact(out,impact,duck){
     if(!impact)return;
     for(let i=0;i<out.length;i++){
-      out[i]=out[i]*(duck?.[i]??1)+impact[i]*this.sfxGain;
+      out[i]=out[i]*(duck?.[i]??1)+impact[i]*Math.min(1,this.sfxGain);
     }
   }
   processImpact(out){
