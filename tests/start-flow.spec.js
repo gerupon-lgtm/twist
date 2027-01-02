@@ -88,7 +88,7 @@ test('real first start, tutorial, map, countdown, easy success and retry keep st
   test.setTimeout(120000);const errors=await boot(page,{tutorialSeen:false,inputMethod:'sensor',map:'every'});
   const saved=await page.evaluate(()=>({flight:localStorage.getItem('twist.flight-settings.v1'),audio:localStorage.getItem('twist.feedback-settings.v1')}));
   await expect(page.locator('#mode-explore')).toBeHidden();await expect(page.locator('#practice-button')).toBeHidden();
-  await page.locator('#start-flow-title-settings').click();await step(page,'settings');await expect(page.locator('#start-flow-input-method')).toHaveValue('sensor');await page.locator('#start-flow-input-method').selectOption('practice');await page.locator('#start-flow-settings-close').click();await step(page,'title');
+  await page.locator('#start-flow-title-settings').click();await step(page,'settings');await expect(page.locator('[data-simple-setting=input] [data-value=sensor]')).toHaveAttribute('aria-pressed','true');await page.locator('[data-simple-setting=input] [data-value=practice]').click();await page.locator('#start-flow-settings-close').click();await step(page,'title');
   expect(await page.evaluate(()=>({flight:localStorage.getItem('twist.flight-settings.v1'),audio:localStorage.getItem('twist.feedback-settings.v1')}))).toEqual(saved);
   await startToCourses(page,{first:true});await expect(page.locator('[data-course-id]')).toHaveCount(15);for(const id of ['stage1','stage5','sierra4','daily'])await expect(page.locator(`[data-course-id="${id}"]`)).toBeVisible();await chooseCourse(page,'easy');
   await page.locator('#start-flow-course-start').click();await expect(page.locator('#briefing-panel')).toBeVisible();
@@ -146,6 +146,7 @@ for(const size of sizes)test(`normal title and actual play fit every view withou
 
 test('normal flow hides development modes while explicit dev exploration keeps actual controls and no flight VIEW',async({page})=>{
   const errors=await boot(page,{query:'mode=explore'});await expect(page.locator('#app')).toHaveAttribute('data-play-mode','flight');await page.locator('#start-flow-title-settings').click();await expect(page.locator('#mode-explore')).toBeHidden();await expect(page.locator('#practice-button')).toBeHidden();
+  await expect(page.locator('#flight-adjustments')).toBeHidden();await page.goto('/?dev=1');await tick(page);await page.locator('#start-flow-title-settings').click();
   for(const id of ['steering-twist','steering-tilt']){await page.locator('#'+id).click();await step(page,'settings');await expect(page.locator('#flight-adjustments')).toBeVisible();await expect(page.locator('#flight-adjustments')).toHaveAttribute('open','');}
   await page.locator('summary').filter({hasText:'② 詳しい設定'}).click();
   for(const id of ['display-fixed','display-bank']){await page.locator('#'+id).click();await step(page,'settings');await expect(page.locator('#flight-adjustments')).toBeVisible();await expect(page.locator('#flight-adjustments')).toHaveAttribute('open','');await expect(page.locator('#'+id)).toHaveAttribute('aria-pressed','true');}
@@ -162,7 +163,7 @@ test('normal flow hides development modes while explicit dev exploration keeps a
 });
 
 test('title and map keep explicit preview separate while countdown cues do not start music or flight',async({page})=>{
-  const errors=await boot(page,{audio:true,map:'every'});expect(await page.evaluate(()=>flowAudioContexts.length)).toBe(1);const prepared=JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-audio'));expect(prepared.workletReady).toBe(false);expect(prepared.buttons.played).toBe(0);expect(prepared.contextState).toBe('suspended');await tick(page,3000);expect(await page.evaluate(()=>flowVibrations.length)).toBe(0);
+  const errors=await boot(page,{audio:true,map:'every',query:'dev=1'});expect(await page.evaluate(()=>flowAudioContexts.length)).toBe(1);const prepared=JSON.parse(await page.locator('#feedback-diagnostics').getAttribute('data-audio'));expect(prepared.workletReady).toBe(false);expect(prepared.buttons.played).toBe(0);expect(prepared.contextState).toBe('suspended');await tick(page,3000);expect(await page.evaluate(()=>flowVibrations.length)).toBe(0);
   await page.locator('#start-flow-title-settings').click();await page.locator('summary').filter({hasText:'③ 音と振動'}).click();await page.locator('#music-preview-track').selectOption('ignition');const saved=await page.evaluate(()=>localStorage.getItem('twist.feedback-settings.v1'));await page.locator('#music-preview-start').click();
   await expect.poll(async()=>{await tick(page);return page.locator('.music-preview-controls').getAttribute('data-playing');}).toBe('true');
   const preview=await page.locator('.music-preview-controls').evaluate(e=>({audio:JSON.parse(e.dataset.audio),music:JSON.parse(e.dataset.music)}));expect(preview.audio.workletReady).toBe(true);expect(preview.audio.contextState).toBe('running');expect(preview.music.track).toBe('Ignition Sky');expect((await read(page)).session.elapsedSeconds).toBe(0);expect(await page.evaluate(()=>flowVibrations.length)).toBe(0);

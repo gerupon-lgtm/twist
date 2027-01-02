@@ -1,5 +1,5 @@
 import './supersonic-panel.css';
-import {SUPERSONIC_SETTING_FIELDS,loadSupersonicSettings,saveSupersonicSettings} from './supersonic/settings.js';
+import {SUPERSONIC_SETTING_FIELDS,normalizeSupersonicSettings,loadSupersonicSettings,saveSupersonicSettings} from './supersonic/settings.js';
 import {loadGhostEnabled,saveGhostEnabled} from './supersonic/ghost.js';
 import {isSierra10Course} from './courses/sierra10.js';
 import {createRangeEditor} from './range-editor.js';
@@ -13,10 +13,12 @@ const units={maxG:'G',pitchGain:'倍',radarRange:'m'};
 const changeText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
 const visible=el=>el&&!el.hasAttribute('hidden')&&el.getClientRects().length>0;
 
-export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={}){
+/** simple: only the control mode and the sideways help are the player's; the rest keeps the standard values. */
+export function createSupersonicPanel({storage,onChange=()=>{},settingsHost,simple=false}={}){
   const app=document.getElementById('app');
   if(storage===undefined)try{storage=localStorage;}catch{/* Defaults remain available. */}
-  let settings=loadSupersonicSettings(storage),active=false,courseOwned=false,effective=null,noticeUntil=0,notice='',lastState=null;
+  const playerChoices=({controlMode,lineHelp})=>normalizeSupersonicSettings({controlMode,lineHelp});
+  let settings=simple?playerChoices(loadSupersonicSettings(storage)):loadSupersonicSettings(storage),active=false,courseOwned=false,effective=null,noticeUntil=0,notice='',lastState=null;
   const events=createSonicEventConsumer(),editors=new Map();
   const fields=document.createElement('fieldset');fields.id='supersonic-settings';fields.className='supersonic-settings';fields.hidden=true;
   const legend=document.createElement('legend');legend.textContent='高速空域（試作）の設定';
@@ -111,7 +113,14 @@ export function createSupersonicPanel({storage,onChange=()=>{},settingsHost}={})
   return {
     setCourse(course){courseOwned=isSierra10Course(course);hud.setAttribute('aria-label',courseOwned&&!(course.flightProfile?.maxSpeed>340)?'SUBSONIC FLIGHT':'SUPERSONIC FLIGHT');fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;},
     setActive(value){active=value===true;ghostFields.hidden=!active;fields.hidden=!active||courseOwned;courseNote.hidden=!active||!courseOwned;if(!active){hud.hidden=true;noticeUntil=0;notice='';}},
-    getSettings:()=>({...settings}),getGhostEnabled:()=>ghostEnabled,observeEvents,updateState,getObstacleRects,
+    getSettings:()=>({...settings}),getGhostEnabled:()=>ghostEnabled,
+    setGhostEnabled(value){ghostEnabled=value===true;ghostSelect.value=ghostEnabled?'on':'off';saveGhostEnabled(storage,ghostEnabled);},
+    setChoice(choice){
+      if(!simple)return;const next=playerChoices({...settings,...choice});
+      const saved=saveSupersonicSettings(storage,{...loadSupersonicSettings(storage),controlMode:next.controlMode,lineHelp:next.lineHelp}).saved;
+      settings=next;sharedControl.value=settings.controlMode;lineSelect.value=settings.lineHelp;syncControl();refreshEffective();onChange({...settings},{key:Object.keys(choice)[0],saved});
+    },
+    observeEvents,updateState,getObstacleRects,
     snapshot:()=>({active,settings:{...settings},effectiveSettings:effective?{...effective}:null,readings:lastState?{...lastState}:null,events:events.snapshot(),notice:noticeUntil?notice:null}),
     dispose(){fields.remove();courseNote.remove();ghostFields.remove();hud.remove();editors.clear();},
   };

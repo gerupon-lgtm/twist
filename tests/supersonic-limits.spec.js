@@ -25,7 +25,7 @@ async function start(page){
     Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.sonicLimitCopied=value;}},configurable:true});
   });
-  await page.goto('/?course=supersonic&camera=overlay');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+  await page.goto('/?dev=1&course=supersonic&camera=overlay');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await step(page,'title');await page.locator('#start-flow-start').click();await step(page,'courses');
   // Use the exposed setting, before the new attempt, to reach the two altitude
   // limits with a 15-degree command while staying inside the 40km airspace.

@@ -13,9 +13,10 @@ import {resolveFlightSelection,resolvePreviewRequest,resolveMusicQuery} from '..
 import {createLaunchMusicGate} from './launch-music.js';
 import {createBriefingAudioBridge} from './briefing-audio-bridge.js';
 
-export function createFeedbackController(){
+/** simple: on/off choices of the player's settings over the standard sound; the saved adjustments stay untouched. */
+export function createFeedbackController({simple=null}={}){
   let storage;try{storage=localStorage;}catch{/* Defaults work without storage. */}
-  let settings=loadFeedbackSettings(storage),active=false,lastAudio=0,lastAfterburner=null,lastModel=null;
+  let settings=simple?normalizeFeedbackSettings(simple):loadFeedbackSettings(storage),active=false,lastAudio=0,lastAfterburner=null,lastModel=null;
   let previewAudio=null,previewMusic=null,previewIntent=false,previewPending=false,previewGeneration=0,previewMessage='',previewClosing=Promise.resolve();
   let catalog=null,catalogLoading=null,catalogMessage='',previewTrackId=null,musicSelectionEdited=false;
   const queryParams=new URL(location.href).searchParams,storedPreview=loadMusicPreviewSettings(storage);
@@ -29,6 +30,12 @@ export function createFeedbackController(){
   const sonicEvents=createSonicEventConsumer();
   const supported=!isIPhone(navigator.userAgent)&&typeof navigator.vibrate==='function';
   const haptics=createHaptics(supported?navigator.vibrate.bind(navigator):null);
+  function applyOutput(musicChanged){
+    briefingAudio.settingsChanged();haptics.stop();audio.configure(settings);music.setSettings(settings);
+    if(settings.sound&&musicChanged)void music.warmup();
+    if(!settings.sound)audio.stop();else if(active)audio.start();
+    if(active)launchMusic.request();
+  }
   const fields=document.getElementById('feedback-settings-fields');
   const rangeEditors={};
   for(const [key,field] of Object.entries(FEEDBACK_FIELDS)){
@@ -53,10 +60,7 @@ export function createFeedbackController(){
         const home=document.getElementById('home-link'),link=new URL(home.href);link.searchParams.set('music',settings.musicSet);home.href=link.href;
       }
       if(field.group==='vibration')jitter.reset();
-      briefingAudio.settingsChanged();haptics.stop();audio.configure(settings);music.setSettings(settings);
-      if(settings.sound&&['musicSet','clearTrackId','sound','bgm','sfx','abMusic'].includes(key))void music.warmup();
-      if(!settings.sound)audio.stop();else if(active)audio.start();
-      if(active)launchMusic.request();
+      applyOutput(['musicSet','clearTrackId','sound','bgm','sfx','abMusic'].includes(key));
       if(previewIntent){
         if(!settings.sound)stopPreview();
         else {previewAudio?.configure(previewSettings());previewMusic?.setSettings(previewSettings());if(key==='musicEngine')void playPreview();}
@@ -180,6 +184,8 @@ export function createFeedbackController(){
   }
   refresh();void loadCatalog();
   return {
+    vibrationSupported:supported,
+    applySimple(value){if(!simple)return;settings=normalizeFeedbackSettings({...value,musicSet:settings.musicSet});jitter.reset();applyOutput(true);refresh();},
     unlock(){stopPreview();haptics.arm();if(settings.sound){void audio.unlock();void music.warmup();}},
     briefingAudio(signal){if(signal?.type==='arm')return briefingAudio.arm();if(signal?.type==='cancel'){briefingAudio.stop(signal.reason);return;}briefingAudio.signal(signal);},
     countdownAudio(signal){

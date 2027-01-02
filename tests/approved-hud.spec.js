@@ -24,7 +24,7 @@ async function boot(page,c,camera='chase'){
   Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,configurable:true});
   if(input==='sensor'){class Orientation extends Event{static requestPermission(){return Promise.resolve('granted');}}Object.defineProperty(window,'DeviceOrientationEvent',{value:Orientation,configurable:true});Object.defineProperty(screen.orientation,'angle',{get:()=>wide?90:0,configurable:true});setInterval(()=>window.dispatchEvent(Object.assign(new Event('deviceorientation'),{alpha:0,beta:45,gamma:0})),40);}
  },{input:c.input,wide:c.width>c.height,camera});
- await page.goto(`/?course=${c.course}&camera=${camera}`);await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+ await page.goto(`/?dev=1&course=${c.course}&camera=${camera}`);await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
  await page.locator('#start-flow-start').click();await expect(page.locator('#start-flow-course-camera [data-flow-value=overlay]')).toBeVisible();
  await page.locator('#start-flow-course-start').click();await page.locator('#start-flow-hold').click();await page.clock.runFor(120);await waitForCountdownThree(page);await page.clock.runFor(3500);
  await expect(page.locator('#app')).toHaveAttribute('data-phase','running');

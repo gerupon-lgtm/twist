@@ -10,7 +10,7 @@ async function start(page,{saved={},steer=0}={}){
     if(!localStorage.getItem('twist.supersonic-settings.v1'))localStorage.setItem('twist.supersonic-settings.v1',JSON.stringify(saved));
     Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});
   },saved);
-  await page.goto('/?course=supersonic&camera=chase');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+  await page.goto('/?dev=1&course=supersonic&camera=chase');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await page.locator('#start-flow-start').click();
   return {errors,async launch(){
     await page.locator('#start-flow-course-start').click();await page.locator('#start-flow-hold').click();

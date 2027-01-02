@@ -16,7 +16,7 @@ async function boot(page,settings={}){
     window.AudioWorkletNode=class extends Node{constructor(...a){super(...a);const post=this.port.postMessage.bind(this.port);this.port.postMessage=(m,...rest)=>{if(m.type==='countdownTone')state.tones.push({...m,at:performance.now()});return post(m,...rest);};}};
     document.addEventListener('DOMContentLoaded',()=>{let previous='';new MutationObserver(()=>{const output=document.getElementById('start-flow-countdown'),digit=output?.textContent;if(digit===previous)return;previous=digit;if(output?.getClientRects().length&&['3','2','1'].includes(digit)){const p={digit,changedAt:performance.now()};state.paints.push(p);requestAnimationFrame(()=>requestAnimationFrame(()=>p.presentedAt=performance.now()));}}).observe(document.documentElement,{subtree:true,characterData:true,childList:true});});
   },settings);
-  await page.goto('/');return errors;
+  await page.goto('/?dev=1');return errors;
 }
 const voices=page=>page.evaluate(()=>buttonNative.voices);
 test.afterEach(async({page},info)=>{if(info.status!==info.expectedStatus)console.log(await page.locator('#feedback-diagnostics').getAttribute('data-audio'));});

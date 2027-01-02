@@ -66,6 +66,7 @@ import {createStartPreferences,createStartRecord} from './start-flow-state.js';
 import {advanceFrameClock} from './frame-clock.js';
 import {createStartFlowController} from './start-flow-controller.js';
 import {createStartFlowPanel} from './start-flow-panel.js';
+import {DEFAULT_SIMPLE_SETTINGS,normalizeSimpleSettings,loadSimpleSettings,saveSimpleSettings,simpleFlightSettings,simpleFeedbackSettings} from './simple-settings.js';
 import {createBriefingPreferences} from './briefing-preferences.js';
 import {createBriefingPanel} from './briefing-panel.js';
 import {createCoursePreviewSVG} from './briefing-model.js';
@@ -85,6 +86,8 @@ let courseStorage;try{courseStorage=localStorage;}catch{}
 const flowParameters=new URLSearchParams(location.search);
 const flowEnabled=!(flowParameters.get('dev')==='1'&&flowParameters.get('flow')==='legacy');
 const flowDev=flowParameters.get('dev')==='1';
+// Players get a few choices in words; the adjustments are used only in the development screen.
+let simpleSettings=flowDev?null:loadSimpleSettings(courseStorage);
 const startPreferences=createStartPreferences(courseStorage),startRecord=createStartRecord();
 const briefingPreferences=createBriefingPreferences(courseStorage);
 let flowUI=null,flowCoordinator=null,briefingUI=null,flowPermissionAwaiting=false;
@@ -95,25 +98,25 @@ const ghostStore=createGhostStore(courseStorage),ghostRecorder=createGhostRecord
 let phase = 'intro';
 let playMode = flowEnabled ? flowDev&&flowParameters.get('mode')==='explore'?'explore':'flight' : flowParameters.get('mode')==='flight'?'flight':'explore';
 if(playMode==='explore'&&isSupersonicCourse(selectedCourse))selectedCourse=getCourse('easy');
-let visibility = normalizeVisibility(new URLSearchParams(location.search).get('view'));
+let visibility = normalizeVisibility(flowDev?flowParameters.get('view'):'assisted');
 // URL names stay compatible: tilt = ひねる (raise/lower phone sides), twist = 回す (in-plane turn).
 const steeringChoice=readSteeringChoice(courseStorage,flowParameters.get('steer'));
 // Kept at once, so that the first flight does not turn a new player into an earlier one.
 if(steeringChoice.persist)saveSteeringChoice(courseStorage,steeringChoice.mode);
 let flightSteering = steeringChoice.mode;
 let wristReference=null;const wristRecord=createWristRecord();
-let pitchMode = new URLSearchParams(location.search).get('pitch') === 'rate' ? 'rate' : 'angle';
-let flightDisplay = new URLSearchParams(location.search).get('display') === 'fixed' ? 'fixed' : 'bank';
+let pitchMode = flowDev&&flowParameters.get('pitch') === 'rate' ? 'rate' : 'angle';
+let flightDisplay = flowDev&&flowParameters.get('display') === 'fixed' ? 'fixed' : 'bank';
 let cameraMode = normalizeCameraMode(flowParameters.has('camera')?flowParameters.get('camera'):flowEnabled?startPreferences.get().camera:'overlay');
 const flightSession = createFlightSession();
 const afterburnerSession=createAfterburnerSession();
 const routeTiming=createRouteTiming(selectedCourse.lights.length);
 const approaches=createApproachRecords(selectedCourse.lights.length),straights=createStraightRecords(selectedCourse.abStraights),passbys=createPassByTracker();
-const courseBests=createCourseBestStore(courseStorage);let courseTime=null,radarOffer=radarUpgradeOffer(courseStorage);
+const courseBests=createCourseBestStore(courseStorage);let courseTime=null,radarOffer=flowDev?radarUpgradeOffer(courseStorage):null;
 const sonicBests=createSupersonicBestStore(courseStorage),sonicActivity=createSupersonicActivity();
 let sonicPanel=null,instrumentHud=null;
 let passScenery=null,passTargetId=null,passCandidates=[];
-const feedback = createFeedbackController();
+const feedback = createFeedbackController({simple:simpleSettings&&simpleFeedbackSettings(simpleSettings)});
 const pwa = createPwaController({ getPhase: () => phase, pause, showDialog: dialog,allPlatforms:flowEnabled,isCountdownActive:()=>flowEnabled&&flowCoordinator?.snapshot().step==='countdown' });
 let inputMode = null;
 let inputHeld=false,lastPauseReason='',exitNoticeUntil=0,activeFrameAt=0;
@@ -191,8 +194,8 @@ function sonicReport(){
     activityClockMeaning:{activeSeconds:'observed-running-frame-time-excluding-terminal-remainder',interruptedSeconds:'unprocessed-active-time-not-menu-or-pause-duration'}};
 }
 function stageDimensions(){return sonicMode()?{halfExtent:selectedCourse.arena.halfExtent,width:selectedCourse.arena.width,depth:selectedCourse.arena.depth,minHeight:0,maxHeight:selectedCourse.arena.maxAltitude}:courseStageDimensions(selectedCourse)??{halfExtent:STAGE_HALF_EXTENT,width:STAGE_HALF_EXTENT*2,depth:STAGE_HALF_EXTENT*2};}
-const flightPanel = createFlightPanel(() => ({ pitch: effectivePitchMode(), steer: flightSteering, display: flightDisplay, camera: cameraMode, mode: playMode, view: visibility, feedback: feedback.report(), input: {basis:playMode==='flight'?(flightSteering==='wrist'?'estimated-forearm-world':'screen'):'craft',screenAngle:inputMode==='sensor'?(screen.orientation?.angle??window.orientation??0):0,current:inputMode,transitions:inputTransitions,held:inputHeld,lastPauseReason,...(playMode==='flight'&&flightSteering==='wrist'?{wrist:wristRecord.snapshot()}: {})}, segments:recordedSegments(), approaches:approaches.snapshot(),abStraights:straights.snapshot(),passbys:passbys.snapshot(),courseTime:courseTimeSnapshot(), exitDiscovery:routeTiming.exitSnapshot(), targetViews:routeTiming.targetViewsSnapshot(), course:{id:selectedCourse.id,name:selectedCourse.name,targetCount:selectedCourse.lights.length,...(playMode==='flight'&&courseFlightMetadata(selectedCourse)?{flightProfile:courseFlightMetadata(selectedCourse)}:{}),...(courseRecordMetadata(selectedCourse)?{geography:courseRecordMetadata(selectedCourse),radarRange:courseRadarRange(selectedCourse)}:{})}, stageSize:stageDimensions(), ...(playMode==='flight'?{afterburner:{...afterburnerSession.snapshot(),remainingFuel:stage?.getStatus().afterburner?.fuel??0,lastLeg:afterburnerSession.lastLegSnapshot()}}:{}), ...(flowEnabled?{startup:startRecord.snapshot(),briefing:flowCoordinator?.snapshot().briefing}:{}),...(sonicMode()?{supersonic:sonicReport()}:{}),...pwa.report() }));
-sonicPanel=createSupersonicPanel({storage:courseStorage,settingsHost:$('flight-settings-fields'),onChange:()=>{lastHudAt=0;if(stage)updateHud(performance.now(),stage.getStatus());}});
+const flightPanel = createFlightPanel(() => ({ pitch: effectivePitchMode(), steer: flightSteering, display: flightDisplay, camera: cameraMode, mode: playMode, view: visibility, feedback: feedback.report(), input: {basis:playMode==='flight'?(flightSteering==='wrist'?'estimated-forearm-world':'screen'):'craft',screenAngle:inputMode==='sensor'?(screen.orientation?.angle??window.orientation??0):0,current:inputMode,transitions:inputTransitions,held:inputHeld,lastPauseReason,...(playMode==='flight'&&flightSteering==='wrist'?{wrist:wristRecord.snapshot()}: {})}, segments:recordedSegments(), approaches:approaches.snapshot(),abStraights:straights.snapshot(),passbys:passbys.snapshot(),courseTime:courseTimeSnapshot(), exitDiscovery:routeTiming.exitSnapshot(), targetViews:routeTiming.targetViewsSnapshot(), course:{id:selectedCourse.id,name:selectedCourse.name,targetCount:selectedCourse.lights.length,...(playMode==='flight'&&courseFlightMetadata(selectedCourse)?{flightProfile:courseFlightMetadata(selectedCourse)}:{}),...(courseRecordMetadata(selectedCourse)?{geography:courseRecordMetadata(selectedCourse),radarRange:courseRadarRange(selectedCourse)}:{})}, stageSize:stageDimensions(), ...(playMode==='flight'?{afterburner:{...afterburnerSession.snapshot(),remainingFuel:stage?.getStatus().afterburner?.fuel??0,lastLeg:afterburnerSession.lastLegSnapshot()}}:{}), ...(flowEnabled?{startup:startRecord.snapshot(),briefing:flowCoordinator?.snapshot().briefing}:{}),...(sonicMode()?{supersonic:sonicReport()}:{}),...pwa.report() }),{simple:simpleSettings&&simpleFlightSettings(simpleSettings)});
+sonicPanel=createSupersonicPanel({simple:!flowDev,storage:courseStorage,settingsHost:$('flight-settings-fields'),onChange:()=>{lastHudAt=0;if(stage)updateHud(performance.now(),stage.getStatus());}});
 if(flowEnabled)instrumentHud=createInstrumentHud();
 function makeStage(){
   return sonicMode()?createSupersonicStage(canvas,{visibility,display:flightDisplay,cameraMode,course:selectedCourse,supersonicSettings:sonicPanel.getSettings()})
@@ -458,6 +461,11 @@ function applyModeUI() {
   applyVisibilityUI();
 }
 
+function applySimpleSettings(next){
+  const before=simpleSettings;simpleSettings=normalizeSimpleSettings(next);saveSimpleSettings(courseStorage,simpleSettings);
+  flightPanel.applySimple(simpleFlightSettings(simpleSettings));
+  if(['bgm','effects','vibration'].some(key=>before[key]!==simpleSettings[key]))feedback.applySimple(simpleFeedbackSettings(simpleSettings));
+}
 function selectSteering(next) {
   if (!stage || !['twist', 'tilt', 'wrist'].includes(next) || ['waiting', 'ready', 'running'].includes(phase)) return;
   saveSteeringChoice(courseStorage,next);
@@ -1283,7 +1291,22 @@ function cancelFlowPending(fresh){
 }
 function setupStartFlow(){
   if(!flowEnabled||flowUI)return;
-  flowUI=createStartFlowPanel({enabled:true,dev:flowDev,onAction:(name,value)=>{void flowCoordinator?.action(name,value);}});
+  const simple=simpleSettings&&{
+    read:()=>{const {controlMode,lineHelp}=sonicPanel.getSettings();return {...simpleSettings,steering:flightSteering,controlMode,lineHelp,ghost:sonicPanel.getGhostEnabled(),map:briefingPreferences.getMode(),input:startPreferences.get().inputMethod,vibrationSupported:feedback.vibrationSupported};},
+    change(key,value){
+      if(key==='steering')selectSteering(value);
+      else if(key==='controlMode'||key==='lineHelp')sonicPanel.setChoice({[key]:value});
+      else if(key==='ghost')sonicPanel.setGhostEnabled(value);
+      else if(key==='map')void flowCoordinator.action('briefing-mode',value);
+      else if(key==='input')void flowCoordinator.action('input-method',value);
+      else applySimpleSettings({...simpleSettings,[key]:value});
+    },
+    reset(){
+      applySimpleSettings(DEFAULT_SIMPLE_SETTINGS);selectSteering('wrist');sonicPanel.setChoice({controlMode:'assist',lineHelp:'normal'});sonicPanel.setGhostEnabled(true);
+      void flowCoordinator.action('briefing-mode','every');void flowCoordinator.action('input-method','sensor');
+    },
+  };
+  flowUI=createStartFlowPanel({enabled:true,dev:flowDev,simple,onAction:(name,value)=>{void flowCoordinator?.action(name,value);}});
   briefingUI=createBriefingPanel({root:app,onClose:info=>flowCoordinator?.mapClosed(info),onSignal:signal=>feedback.briefingAudio(signal)});
   flowCoordinator=createStartFlowController({ui:flowUI,map:briefingUI,pwa,preferences:startPreferences,briefingPreferences,record:startRecord,
     read:()=>({phase,mode:playMode,camera:cameraMode,steering:flightSteering,input:inputMode,course:selectedCourse,state:stage?.getStatus()??{grounded:false},pauseReason:lastPauseReason,result:{newBest:phase==='complete'&&courseTime?.newBest===true}}),

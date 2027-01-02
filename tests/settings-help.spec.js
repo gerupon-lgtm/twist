@@ -2,7 +2,7 @@ import {useLegacyCourse} from './helpers/legacy-course.js';
 import {test,expect} from './helpers/legacy-ui.js';
 import {APP_VERSION} from '../src/version.js';
 async function open(page,camera='cockpit'){
- await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text},configurable:true}));await page.goto('/?mode=flight&camera='+camera);await page.locator('#practice-button').click();await page.locator('#pause-button').click();await page.locator('#flight-adjustments > summary').click();
+ await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text},configurable:true}));await page.goto('/?dev=1&mode=flight&camera='+camera);await page.locator('#practice-button').click();await page.locator('#pause-button').click();await page.locator('#flight-adjustments > summary').click();
 }
 test('descriptions, problem lookup, changed flags and single-field defaults are visible and copied',async({page})=>{
  await open(page);await expect(page.locator('#setting-help-maxTilt')).toContainText('上げると');await page.locator('#settings-troubles > summary').click();await page.locator('[data-jump-setting=maxTilt]').first().click();await expect(page.locator('label[for=setting-maxTilt]')).toHaveClass(/setting-highlight/);await expect(page.locator('#setting-maxTilt')).toBeInViewport();

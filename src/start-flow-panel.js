@@ -1,3 +1,4 @@
+import {createSimpleSettingsPanel} from './simple-settings-panel.js';
 import './start-flow.css';
 import {APP_VERSION} from './version.js';
 
@@ -22,7 +23,7 @@ const cameraPicker=id=>`<div id="${id}" class="flow-camera-picker" role="group" 
 const phoneDiagram=kind=>`<svg class="flow-tutorial-diagram" viewBox="0 0 260 160" aria-hidden="true"><path class="flow-diagram-horizon" d="M22 120H238"/><g class="flow-phone flow-phone-${kind}"><rect x="91" y="24" width="78" height="116" rx="12"/><rect x="99" y="37" width="62" height="82" rx="4"/><path d="M119 30H141M123 130H137"/></g>${kind==='pitch'?'<path class="flow-diagram-arrow" d="M52 105V52m-13 15 13-15 13 15M208 55v53m-13-15 13 15 13-15"/>':kind==='bank'?'<path class="flow-diagram-arrow" d="M39 50v56m-12-15 12 15 12-15M221 108V52m-12 15 12-15 12 15"/>':'<path class="flow-diagram-arrow" d="M39 76H221m-15-12 15 12-15 12"/><circle class="flow-diagram-knob" cx="192" cy="76" r="12"/>'}</svg>`;
 
 /** Screen rendering only. The caller owns permissions, persistence and flight. */
-export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}){
+export function createStartFlowPanel({enabled=true,dev=false,simple=null,onAction=()=>{}}={}){
   if(!enabled)return {show(){},hide(){},setCourses(){},setSettings(){},refreshPlayControls(){},get element(){return null;}};
   const app=$('app');
   const aircraftImage=new URL('./menu-aircraft.webp',document.baseURI);aircraftImage.searchParams.set('v',APP_VERSION);
@@ -61,7 +62,7 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
   app.append(root);
   $('start-flow-result-details').dataset.flowValue='records';
   const view=document.createElement('button');view.id='start-flow-view-button';view.className='start-flow-view-button';view.type='button';view.hidden=true;view.dataset.flowAction='camera-cycle';view.textContent='視点';view.setAttribute('aria-label','視点を切り替える');app.append(view);
-  let settings={camera:'overlay',inputMethod:'sensor',briefingMode:'every',mode:'flight',steering:'tilt'},cards=[],step='',othersOpen=false,selectedCourseId=null,renderedCourse=null,renderedPreviewCourse=null,renderedPreviewWidth=null,renderedPreviewHeight=null;
+  let settings={camera:'overlay',inputMethod:'sensor',briefingMode:'every',mode:'flight',steering:'tilt'},cards=[],step='',simplePanel=null,othersOpen=false,selectedCourseId=null,renderedCourse=null,renderedPreviewCourse=null,renderedPreviewWidth=null,renderedPreviewHeight=null;
   const move=(id,host)=>{const element=$(id);if(element&&host)host.append(element);return element;};
   const text=(id,value)=>{if(value!==undefined&&$(id).textContent!==String(value))$(id).textContent=String(value);};
 
@@ -79,6 +80,12 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
 
   const extra=$('start-flow-settings-extra');
   extra.innerHTML=`<label class="flow-setting-select" for="start-flow-input-method">操作の方法<select id="start-flow-input-method"><option value="sensor">スマホの傾き</option><option value="practice">画面で操縦</option></select></label><p class="flow-note">スマホの傾きが使えない場合は、「画面で操縦」を選べます。</p><label class="flow-setting-select" for="start-flow-briefing-mode">開始前の地図<select id="start-flow-briefing-mode"><option value="every">毎回表示する</option><option value="first">コースごとに初回だけ</option><option value="off">表示しない</option></select></label>`;
+  if(simple){
+    // Players choose in words; the adjustments and detailed records stay in the development screen.
+    const host=document.createElement('div');host.id='start-flow-simple-settings';$('start-flow-settings-body').prepend(host);
+    for(const id of ['start-flow-settings-extra','start-flow-adjustments-host','start-flow-input-history','start-flow-record-details'])$(id).hidden=true;
+    $('start-flow-result-details').textContent='設定';simplePanel=createSimpleSettingsPanel({host,...simple});
+  }
   const fields=$('flight-settings-fields');
   const hudLayoutRow=$('setting-hudLayout')?.closest('label');if(hudLayoutRow){hudLayoutRow.classList.add('flow-setting-select');extra.append(hudLayoutRow);}
   const basic=document.createElement('details'),advanced=document.createElement('details'),verification=document.createElement('details');
@@ -234,7 +241,8 @@ export function createStartFlowPanel({enabled=true,dev=false,onAction=()=>{}}={}
     if(next==='title')move('update-notice',$('start-flow-title-platform'));
     if(next==='settings'){
       const adjustments=$('flight-adjustments');adjustments.hidden=false;adjustments.open=true;for(const id of ['release-screen-button','installed-screen-advice'])move(id,$('start-flow-settings-platform'));
-      if(data.section==='records')$('start-flow-record-details').open=true;
+      simplePanel?.disarm();simplePanel?.refresh({flying:data.flying===true});if(changed)$('start-flow-settings-body').scrollTop=0;
+      if(data.section==='records'&&!simple)$('start-flow-record-details').open=true;
     }
     if(next==='result'){screen.dataset.newBest=String(data.newBest===true);text('start-flow-result-title',data.title??($('result-outcome').textContent==='clear'?'コースクリア':$('result-outcome').textContent==='クリア'?'コースクリア':$('result-outcome').textContent==='墜落'?'地面に接触しました':'おつかれさまでした'));text('start-flow-result-description',data.description??cards.find(card=>card.id===selectedCourseId)?.name??'今回の記録です。');}
     if(changed){const focus=screen?.querySelector('.flow-button-primary')??screen?.querySelector('button');focus?.focus({preventScroll:true});}

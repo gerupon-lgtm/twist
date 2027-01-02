@@ -24,7 +24,7 @@ test('pausing at the moment of a crash resumes above the valley, not on the grou
   const errors=await fly(page,{width:390,height:844});await crash(page);await page.locator('#pause-button').click();await tick(page,200);const paused=await data(page);expect(paused.phase).toBe('paused');expect(paused.grounded).toBe('false');expect(errors).toEqual([]);
 });
 test('sideways help is chosen in the Sierra settings and kept',async({page})=>{
-  await page.setViewportSize({width:360,height:640});await page.goto('/');const select=page.locator('#sierra4-lineHelp');await expect(select).toHaveValue('normal');
+  await page.setViewportSize({width:360,height:640});await page.goto('/?dev=1');const select=page.locator('#sierra4-lineHelp');await expect(select).toHaveValue('normal');
   await select.evaluate(e=>{e.value='light';e.dispatchEvent(new Event('input',{bubbles:true}));});expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('twist.supersonic-settings.v1')).lineHelp)).toBe('light');
   await page.reload();await expect(select).toHaveValue('light');
 });

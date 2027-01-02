@@ -15,7 +15,7 @@ async function boot(page,size){
     localStorage.setItem('twist.feedback-settings.v1',JSON.stringify({sound:false,vibration:false}));
     Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,writable:true,configurable:true});
   });
-  await page.goto('/?course=supersonic&camera=chase');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+  await page.goto('/?dev=1&course=supersonic&camera=chase');await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await step(page,'title');await page.locator('#start-flow-start').click();await step(page,'courses');
   await page.locator('#start-flow-course-start').click();await step(page,'pose');await page.locator('#start-flow-hold').click();
   await step(page,'countdown');await waitForCountdownThree(page);

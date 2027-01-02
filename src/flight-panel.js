@@ -13,10 +13,11 @@ const $ = id => document.getElementById(id);
 const describeSettings = report => Object.entries(FLIGHT_SETTING_FIELDS)
   .map(([key, field]) => `${field.label} ${field.options?field.options[report.settings[key]]:typeof field.initial==='boolean'?(report.settings[key]?'オン':'オフ'):field.auto && report.settings[key]===0 ? '自動' : report.settings[key]+field.unit}${report.inactiveSettings.includes(key) ? '（未使用）' : ''}`).join(' / ');
 
-export function createFlightPanel(getModes) {
+/** simple: the values chosen in the player's settings; they are never written over the saved adjustments. */
+export function createFlightPanel(getModes,{simple=null}={}) {
   let storage;
   try { storage = window.localStorage; } catch { /* Defaults also work without storage access. */ }
-  let settings = loadFlightSettings(storage);
+  let settings = simple ? normalizeFlightSettings(simple) : loadFlightSettings(storage);
   let result = null;
   const wristDetails=document.createElement('p');wristDetails.id='result-wrist';wristDetails.hidden=true;$('result-modes').after(wristDetails);
   const sonicSummary=document.createElement('div');sonicSummary.id='result-supersonic-summary';sonicSummary.hidden=true;
@@ -127,7 +128,7 @@ export function createFlightPanel(getModes) {
     }
   }
   function persist() {
-    const saved = saveFlightSettings(storage, settings);
+    const saved = simple ? true : saveFlightSettings(storage, settings);
     $('settings-status').textContent = saved ? 'このブラウザーに保存しました。' : '保存できません。この画面を開いている間だけ使えます。';
     refresh();
   }
@@ -155,6 +156,7 @@ export function createFlightPanel(getModes) {
   refresh();
   return {
     getSettings: () => settings,
+    applySimple(value){if(!simple)return;settings=normalizeFlightSettings(value);refresh();},
     setSetting(key,value){if(!Object.hasOwn(FLIGHT_SETTING_FIELDS,key))return;settings=normalizeFlightSettings({...settings,[key]:value});persist();},
     refreshLayout:()=>{refreshLayout();refreshTroubles();},
     report: (stats, outcome, lastLeg) => flightReport({ version: APP_VERSION, ...getModes(), settings, stats, lastLeg, result: outcome }),

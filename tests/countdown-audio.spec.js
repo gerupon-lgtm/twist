@@ -40,7 +40,7 @@ async function boot(page,{course='easy',settings={},moduleDelay=0,resumeGate=fal
       }
     };
   },{settings,moduleDelay,resumeGate,iphone});
-  await page.goto('/?course='+course);await step(page,'title');
+  await page.goto('/?dev=1&course='+course);await step(page,'title');
   expect(await page.evaluate(()=>countdownNative.contexts.length)).toBe(0);
   await page.locator('#start-flow-start').click();await step(page,'courses');
   await page.locator('#start-flow-course-start').click();await step(page,'pose');

@@ -99,7 +99,7 @@ export function createStartFlowController({ui,map,pwa,preferences,briefingPrefer
       }
       case 'recenter':cancel();pose('楽な持ち方に合わせ直して、ボタンを押してください。');break;
       case 'map':cancel();openMap('pause');break;
-      case 'settings':returnStep=step==='countdown'?'pose':step;cancel();if(['waiting','ready','error'].includes(read().phase))actions.cancelPending(fresh);actions.openSettings();show('settings',{section:value});break;
+      case 'settings':returnStep=step==='countdown'?'pose':step;cancel();if(['waiting','ready','error'].includes(read().phase))actions.cancelPending(fresh);actions.openSettings();show('settings',{section:value,flying:returnStep==='pause'||returnStep==='pose'&&!fresh});break;
       case 'settings-close':actions.closeSettings();if(returnStep==='courses')courses();else if(returnStep==='pose')pose();else if(returnStep==='pause')show('pause',{description:read().pauseReason});else if(returnStep==='result')show('result',resultData);else show('title');break;
       case 'retry':beginFresh({preserveSession:read().state.grounded,retry:true});break;
       case 'course-exit':if(read().phase==='complete'||read().state.grounded){const recommend=read().phase==='complete'?'cleared':null;actions.endFlight();courses({recommend});}else show('confirm-exit');break;

@@ -37,7 +37,7 @@ for(const {input,size,course,mode='flight'}of cases)test(`three translucent HUD 
   Object.defineProperty(Element.prototype,'requestFullscreen',{value:undefined,configurable:true});
   if(input==='sensor'){class Orientation extends Event{static requestPermission(){return Promise.resolve('granted');}}Object.defineProperty(window,'DeviceOrientationEvent',{value:Orientation,configurable:true});Object.defineProperty(screen.orientation,'angle',{get:()=>wide?90:0,configurable:true});setInterval(()=>window.dispatchEvent(Object.assign(new Event('deviceorientation'),{alpha:0,beta:45,gamma:0})),40);}
  },{input,wide:size.width>size.height});
- await page.goto('/?course='+course+(mode==='explore'?'&dev=1&mode=explore':''));await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+ await page.goto('/?dev=1&course='+course+(mode==='explore'?'&mode=explore':''));await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
  await page.locator('#start-flow-start').click();await page.locator('#start-flow-course-start').click();await page.locator('#start-flow-hold').click();await page.clock.runFor(120);await waitForCountdownThree(page);await page.clock.runFor(3500);await expect(page.locator('#app')).toHaveAttribute('data-phase','running');
  const evidence=[];
  for(const layout of ['a','b','c']){
