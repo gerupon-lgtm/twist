@@ -17,7 +17,8 @@ export function createGameAudio(){
   let briefingSession=null,briefingAcknowledged=null,lastBriefingSession=0;
   const briefingVisible=()=>typeof document==='undefined'||!document.hidden;
   const briefingNeedsSound=()=>Boolean(briefingSession&&(briefingSession.needsFuture||briefingSession.sounding));
-  const idle=()=>!wanted&&!countdownSession&&!briefingNeedsSound()&&!buttons.active();
+  let songHeld=false;
+  const idle=()=>!songHeld&&!wanted&&!countdownSession&&!briefingNeedsSound()&&!buttons.active();
   const buttons=createButtonSound({ensureContext,canSuspend:idle});
   function ensureContext(){
     if(disposed)return null;
@@ -200,6 +201,9 @@ export function createGameAudio(){
     cancelCountdown,
     async waitForReady(){if(pending)await pending;return Boolean(node);},
     musicReady:()=>Boolean(node),
+    /** Recorded songs share this context; while one is held the context stays awake. */
+    songContext:()=>disposed?null:context,
+    holdForSong(value){if(songHeld===value)return;songHeld=value;if(!value&&idle()&&!pending)context?.suspend().catch(()=>{});},
     resume:()=>context?context.resume():Promise.resolve(),
     suspendIfIdle:suspendBriefingIfIdle,
     musicClock:{
@@ -234,7 +238,7 @@ export function createGameAudio(){
       const token=generation;
       const deliver=()=>{if(token===generation){lastEvent=kind;post({type:'event',kind,settings});}};
       clearTimeout(eventTimer);if(context.state==='running'&&wanted)deliver();else context.resume().then(deliver).catch(()=>{});
-      if(!wanted)eventTimer=setTimeout(()=>{post({type:'stop'});context.suspend().catch(()=>{});},1400);
+      if(!wanted)eventTimer=setTimeout(()=>{post({type:'stop'});if(!songHeld)context.suspend().catch(()=>{});},1400);
     },
     passBy(payload,settings){
       if(!node||!wanted||!settings.sound||!settings.sfx||settings.passbySound===false)return;

@@ -9,6 +9,8 @@ import {FEEDBACK_SETTINGS_KEY,MUSIC_PREVIEW_SETTINGS_KEY} from '../src/feedback/
 const controllerUrl=new URL('../src/feedback/controller.js',import.meta.url);
 let source=await readFile(controllerUrl,'utf8');
 for(const name of ['createGameAudio','createMusicPlayer','createRangeEditor'])source=source.replace(new RegExp('^import[^\\n]*\\b'+name+'\\b[^\\n]*$','m'),`const ${name}=(...args)=>globalThis.__feedbackUnit.${name}(...args);`);
+// No recorded songs here: the built-in tunes play. The songs have their own tests.
+source=source.replace(/^import \{createSongPlayer,GAMEOVER_DELAY_MS\}[^\n]*$/m,"const GAMEOVER_DELAY_MS=0,createSongPlayer=()=>({load:async()=>{},unlock(){},stop(){},setSettings(){},has:()=>false,snapshot:()=>({playing:false})});");
 source=source.replace(/from\s+(['"])(\.[^'"]+)\1/g,(_all,_quote,relative)=>`from '${new URL(relative,controllerUrl).href}'`);
 const {createFeedbackController}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const config=JSON.parse(await readFile(new URL('../public/music/tracks.json',import.meta.url),'utf8')),catalog=createMusicCatalog(config);

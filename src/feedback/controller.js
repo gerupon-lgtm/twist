@@ -10,6 +10,8 @@ import { changedSettings,initialSettingText } from '../setting-differences.js';
 import { FEEDBACK_HELP } from '../settings-help.js';
 import {createSonicEventConsumer} from './supersonic-model.js';
 import {resolveFlightSelection,resolvePreviewRequest,resolveMusicQuery} from '../music/catalog.js';
+import {createSongPlayer,GAMEOVER_DELAY_MS} from '../music/songs.js';
+import {APP_VERSION} from '../version.js';
 import {createLaunchMusicGate} from './launch-music.js';
 import {createBriefingAudioBridge} from './briefing-audio-bridge.js';
 
@@ -24,14 +26,22 @@ export function createFeedbackController({simple=null}={}){
   let frames=0,frameSum=0,frameMax=0;
   const audio=createGameAudio(),jitter=createSensorJitter();
   const music=createMusicPlayer(audio);music.setSettings(settings);
-  const launchMusic=createLaunchMusicGate({play:()=>music.play('flight'),stop:()=>music.stop(),
+  // Recorded songs come first; a kind without one keeps its built-in tune.
+  const songs=createSongPlayer(audio,{storage,version:APP_VERSION});songs.setSettings(settings);void songs.load();
+  let freshFlight=false,musicTurn=0;
+  async function playFlightMusic(){
+    const turn=++musicTurn,fresh=freshFlight;freshFlight=false;
+    if(fresh&&songs.has('start')&&await songs.jingle('start')==='stopped'||turn!==musicTurn)return;
+    if(!songs.has('flight')||await songs.flight({fresh})==='failed'){if(turn===musicTurn)await music.play('flight');}
+  }
+  const launchMusic=createLaunchMusicGate({play:playFlightMusic,stop:()=>{musicTurn++;songs.stop();music.stop();},
     isAllowed:()=>active&&!document.hidden&&settings.sound&&settings.bgm&&settings.volume>0});
   const briefingAudio=createBriefingAudioBridge({output:audio,readSettings:()=>settings,isVisible:()=>!document.hidden,isInactive:()=>!active});
   const sonicEvents=createSonicEventConsumer();
   const supported=!isIPhone(navigator.userAgent)&&typeof navigator.vibrate==='function';
   const haptics=createHaptics(supported?navigator.vibrate.bind(navigator):null);
   function applyOutput(musicChanged){
-    briefingAudio.settingsChanged();haptics.stop();audio.configure(settings);music.setSettings(settings);
+    briefingAudio.settingsChanged();haptics.stop();audio.configure(settings);music.setSettings(settings);songs.setSettings(settings);
     if(settings.sound&&musicChanged)void music.warmup();
     if(!settings.sound)audio.stop();else if(active)audio.start();
     if(active)launchMusic.request();
@@ -101,7 +111,7 @@ export function createFeedbackController({simple=null}={}){
   }
   function press(button){
     const at=performance.now();buttonPresses.set(button,at);
-    if(!document.hidden)void audio.buttonClick({...settings},()=>active||previewIntent||music.snapshot().playing,at);
+    if(!document.hidden)void audio.buttonClick({...settings},()=>active||previewIntent||music.snapshot().playing||songs.snapshot().playing,at);
   }
   // Start before a menu rebuild can block the main thread. One pointer/key
   // press gets one cue; its subsequent click never creates a second voice.
@@ -186,7 +196,7 @@ export function createFeedbackController({simple=null}={}){
   return {
     vibrationSupported:supported,
     applySimple(value){if(!simple)return;settings=normalizeFeedbackSettings({...value,musicSet:settings.musicSet});jitter.reset();applyOutput(true);refresh();},
-    unlock(){stopPreview();haptics.arm();if(settings.sound){void audio.unlock();void music.warmup();}},
+    unlock(){stopPreview();haptics.arm();if(settings.sound){void audio.unlock();void music.warmup();songs.unlock();}},
     briefingAudio(signal){if(signal?.type==='arm')return briefingAudio.arm();if(signal?.type==='cancel'){briefingAudio.stop(signal.reason);return;}briefingAudio.signal(signal);},
     countdownAudio(signal){
       if(signal?.type==='cancel'){launchMusic.cancelSession(signal.session);audio.cancelCountdown(signal.session);return;}
@@ -195,10 +205,13 @@ export function createFeedbackController({simple=null}={}){
       if(signal?.type==='go'&&active){const played=audio.countdownTone(signal.session,'go',settings);
         launchMusic.go(signal.session,{played,completion:played?audio.waitForCountdownEnd(signal.session):null});return played;}
     },
-    start({flightNumber=1}={}){stopPreview();briefingAudio.stop('flight');active=true;lastAfterburner=null;lastModel=null;music.setFlightNumber(flightNumber);void music.warmup();audio.start();audio.configure(settings);launchMusic.start();},
+    start({flightNumber=1,fresh=false}={}){freshFlight=fresh;stopPreview();briefingAudio.stop('flight');active=true;lastAfterburner=null;lastModel=null;music.setFlightNumber(flightNumber);void music.warmup();audio.start();audio.configure(settings);launchMusic.start();},
     stop(){stopPreview();briefingAudio.stop('stop');active=false;lastAfterburner=null;lastModel=null;launchMusic.stop();audio.stop();haptics.stop();jitter.clearWindow();},
-    event(kind){briefingAudio.stop('event');haptics.event(kind,settings,performance.now());
-      if(kind==='clear'){launchMusic.stop();void music.play('clear').then(result=>{if(result==='unavailable')audio.event(kind,settings);});}
+    /** ends: this crash ends the flight, rather than returning to the course. */
+    event(kind,{ends=false}={}){briefingAudio.stop('event');haptics.event(kind,settings,performance.now());
+      if(kind==='clear'&&songs.has('clear')){launchMusic.stop();void songs.jingle('clear').then(result=>{if(result==='failed')audio.event(kind,settings);});}
+      else if(kind==='crash'&&ends&&songs.has('gameover')){audio.event(kind,settings);void songs.jingle('gameover',{delayMs:GAMEOVER_DELAY_MS});}
+      else if(kind==='clear'){launchMusic.stop();void music.play('clear').then(result=>{if(result==='unavailable')audio.event(kind,settings);});}
       else audio.event(kind,settings);
     },
     passBy(payload){if(active&&settings.sound&&settings.sfx&&settings.passbySound!==false&&!['ground','stall','buffet'].includes(lastModel?.cue))audio.passBy(payload,settings);},
@@ -217,13 +230,14 @@ export function createFeedbackController({simple=null}={}){
     reset(){briefingAudio.stop('reset');launchMusic.stop();jitter.reset();music.reset();audio.resetMetrics();sonicEvents.reset();frames=0;frameSum=0;frameMax=0;},
     exitOpened(){if(active)audio.event('exitOpen',settings);},
     report(){return {settings:{...settings},changedSettings:changedSettings(FEEDBACK_FIELDS,settings),vibrationSupported:supported,sensorJitter:jitter.snapshot(),
-      audio:audio.snapshot(),music:music.snapshot(),launchMusic:launchMusic.snapshot(),briefingAudio:briefingAudio.snapshot(),sonicTransitions:sonicEvents.snapshot(),frameCpu:{meanMs:frames?frameSum/frames:0,maxMs:frameMax}};},
+      audio:audio.snapshot(),music:music.snapshot(),songs:songs.snapshot(),launchMusic:launchMusic.snapshot(),briefingAudio:briefingAudio.snapshot(),sonicTransitions:sonicEvents.snapshot(),frameCpu:{meanMs:frames?frameSum/frames:0,maxMs:frameMax}};},
     updateDiagnostics(){
       if(!adjustments.hidden)refreshPreview();
       const s=audio.snapshot(),j=jitter.snapshot();
       document.getElementById('feedback-diagnostics').textContent=`入力の揺れ幅（操作も含む）1秒：機首 ${j.window.pitch.toFixed(1)}° / 旋回 ${j.window.steer.toFixed(1)}° ｜ 音源 ${(s.load*100).toFixed(1)}%・最大 ${(s.maxLoad*100).toFixed(1)}% ｜ 描画・操作CPU ${frames?(frameSum/frames).toFixed(1):'0.0'}ms ｜ 曲：${music.snapshot().track||'なし'}`;
       document.getElementById('feedback-diagnostics').dataset.audio=JSON.stringify(s);
       document.getElementById('feedback-diagnostics').dataset.music=JSON.stringify(music.snapshot());
+      document.getElementById('feedback-diagnostics').dataset.songs=JSON.stringify(songs.snapshot());
       document.getElementById('feedback-audio-status').textContent=!settings.sound?'音はオフです。':s.status==='ready'?'音源の準備完了':s.status==='idle'?'音は開始ボタンを押した後に準備します。':'この環境では音を開始できません。音なしで遊べます。';
     },
   };

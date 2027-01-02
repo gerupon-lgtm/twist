@@ -119,6 +119,7 @@ let passScenery=null,passTargetId=null,passCandidates=[];
 const feedback = createFeedbackController({simple:simpleSettings&&simpleFeedbackSettings(simpleSettings)});
 const pwa = createPwaController({ getPhase: () => phase, pause, showDialog: dialog,allPlatforms:flowEnabled,isCountdownActive:()=>flowEnabled&&flowCoordinator?.snapshot().step==='countdown' });
 let inputMode = null;
+let freshFlight=true;
 let inputHeld=false,lastPauseReason='',exitNoticeUntil=0,activeFrameAt=0;
 const inputTransitions=[];
 function sonicMode(){return playMode==='flight'&&isSupersonicCourse(selectedCourse);}
@@ -650,7 +651,7 @@ function run(mode,reason) {
   activeFrameAt=performance.now();
   if(flowEnabled||sonicMode())previousFrame=activeFrameAt;
   const initial=stage.getStatus();if(sonicMode())sonicActivity.begin(initial.supersonic);routeTiming.advance(0,{...initial,targetVisible:targetCenterInViewport(initial)});approaches.advance(0,initial);straights.advance(initial);passbys.advance(0,{...initial,objects:passObjects(initial)});
-  feedback.start({flightNumber:flightSession.snapshot().legs});
+  feedback.start({flightNumber:flightSession.snapshot().legs,fresh:freshFlight});freshFlight=false;
   $('pause-button').focus({ preventScroll: true });
   keepAwake();
   if(flowEnabled)flowCoordinator?.onRunning();
@@ -1231,7 +1232,7 @@ function frame(now) {
       }
       if(sonicMode())description=`機体の一部が${sierra10Mode()?'地面':'海面'}に接触しました。中心高度${state.altitude.toFixed(2)}m／最下部の${sierra10Mode()?'地面':'海面'}からの高さ${state.groundClearance.toFixed(2)}m。`;
       pause(sonicMode()?`機体が${sierra10Mode()?'地面':'海面'}に接触して停止しました。最初から飛び直せます。`:'地面に接触して停止しました。最初から飛び直せます。');
-      feedback.event('crash');
+      feedback.event('crash',{ends:true});
       dialog({ title: sonicMode()?`${sierra10Mode()?'地面':'海面'}に接触して停止`:'地面に接触して停止', description, note: '飛び直すと出発地点から出力50%で始まります。', action: '最初から飛び直す' });
       flightPanel.showResult(flightPanel.report(flightSession.snapshot(), 'grounded', flightSession.lastLegSnapshot()));
       flowCoordinator?.result(sonicMode()?{title:sierra10Mode()?'地面に接触しました':'海面に接触しました',description}:undefined);
@@ -1256,7 +1257,7 @@ function prepareFlowFresh({preserveSession=false}={}){
   if(!stage){location.reload();return false;}
   permissionAttempt++;flowPermissionAwaiting=false;pendingCalibration=false;clearTimeout(waitingTimer);halt();pwa.clearOrientation();
   if(preserveSession)flightSession.restartLeg();else{flightSession.reset();afterburnerSession.reset();feedback.reset();}
-  reference=null;craftReference=null;resetRoute();previousCollected=0;setInputMode(null,'new-course-flow');
+  freshFlight=true;reference=null;craftReference=null;resetRoute();previousCollected=0;setInputMode(null,'new-course-flow');
   $('toast').hidden=true;flightPanel.showResult(null);setPhase('intro');updateHud(performance.now(),stage.getStatus());return true;
 }
 /** Clean flight at half power, measured with the test pilot. */
